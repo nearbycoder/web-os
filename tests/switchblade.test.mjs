@@ -70,3 +70,27 @@ test("interactive UUID output, event handling and per-plugin store survive a new
   inline.start({source:src,name:"inline",arg:""})
   assert.equal(inline.update({kind:"query",value:"uuid"}).rows.length,1)
 })
+
+test("the worker can load on the next search after a temporary connection failure",async t=>{
+  const replies=[]
+  const previous=Object.getOwnPropertyDescriptor(globalThis,"self")
+  const self={postMessage:m=>replies.push(m)}
+  Object.defineProperty(globalThis,"self",{configurable:true,value:self})
+  t.after(()=>{
+    if(previous)Object.defineProperty(globalThis,"self",previous)
+    else delete globalThis.self
+  })
+  let tries=0
+  t.mock.method(globalThis,"fetch",async url=>{
+    assert.equal(url,"/assets/switchblade/0.1.29-1/runtime.wasm")
+    if(++tries===1)throw Error("Offline")
+    return new Response(readFileSync("public"+url))
+  })
+  await import("../src/switchblade/core.worker.ts")
+  const search=id=>self.onmessage({data:{id,op:"search",args:{query:"6 * 9",items:[]}}})
+  await search(1)
+  assert.equal(replies[0].error,"Offline")
+  await Promise.all([search(2),search(3)])
+  assert.equal(tries,2)
+  assert.deepEqual(replies.slice(1).map(m=>m.result.answer),["54","54"])
+})

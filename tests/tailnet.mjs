@@ -12,7 +12,10 @@ const {headscaleAvailable,tailscaleAvailable,startHeadscale,startTailscaled}=awa
 assert.ok(tailscaleAvailable()&&headscaleAvailable(),"Set UNKERNEL_HEADSCALE to your headscale binary and UNKERNEL_TAILSCALE_DIR to the directory with tailscale and tailscaled.")
 const distro=process.argv[2]||"alpine"
 const base="http://127.0.0.1:42971/"
-const hs=await startHeadscale({portBase:23671,embeddedDerp:true})
+const portBase=Number(process.env.TEST_PORT||23671)
+const graphical=process.env.GRAPHICAL&&distro==="debian"
+const program=process.env.GRAPHICAL==="firefox"?"firefox":"galculator"
+const hs=await startHeadscale({portBase,embeddedDerp:true})
 let b,t,p,f
 const scratch=await mkdtemp(join(tmpdir(),"dusk-connect-"))
 try{
@@ -20,13 +23,13 @@ try{
  const user=await hs.createUser('dusk')
  const key=await hs.createAuthKey(user.id,{reusable:true,expiration:'15m'})
  const serverkey=(await(await fetch(hs.url+"/key?v=130")).json()).publicKey
- t=await startTailscaled({port:23683})
+ t=await startTailscaled({port:portBase+12})
  try{await t.up(hs.url,key,"client",["--accept-dns=false"])}catch{throw Error("test peer did not come online")}
  const ip=await t.ip4()
  const status=await t.status()
  console.log("guest distro",distro,"temporary peer",ip,"id",status.Self.ID,"owner",status.Self.UserID)
  await writeFile(t.dir+"/tailscale",'#!/bin/sh\nexec "$UNKERNEL_TAILSCALE_DIR/tailscale" --socket="$DUSK_TEST_SOCKET" "$@"\n',{mode:0o700})
- f=spawn(join(scratch,"fixture"),["-test.run","^TestUserspaceTailnet$","-test.v","-test.timeout","8m"],{env:{...process.env,PATH:t.dir+":"+process.env.PATH,DUSK_TEST_TAILNET:'1',DUSK_TEST_SOCKET:t.socket}})
+ f=spawn(join(scratch,"fixture"),["-test.run","^TestUserspaceTailnet$","-test.v","-test.timeout","12m"],{env:{...process.env,PATH:t.dir+":"+process.env.PATH,DUSK_TEST_TAILNET:'1',DUSK_TEST_SOCKET:t.socket}})
  let output=""
  const target=await new Promise((ok,no)=>{
   f.stdout.on('data',d=>{output+=d;console.log(d.toString().trim());const line=output.match(/Dusk fixture (127\.0\.0\.1:\d+)/);if(line)ok(line[1])})
@@ -83,6 +86,40 @@ try{
   }
  }
  if(!process.env.SKIPNET)await checks(p,distro,base,async()=>{})
+ if(graphical){
+  if(program==="firefox"){
+   await p.locator('[data-shortcut="web"]').click()
+   const web=p.locator(".web-app")
+   await web.getByRole("button",{name:"YouTube",exact:true}).click()
+   await web.getByRole("button",{name:"Open in Linux Firefox"}).click()
+   await p.getByRole("button",{name:"Start Firefox"}).click()
+   await p.waitForFunction(()=>KW.wm.list().some(w=>w.appId==="wayland"&&w.meta.id==="firefox"&&/YouTube/.test(w.title)),null,{timeout:420000})
+   console.log("Installed Firefox and loaded YouTube in Debian")
+   const id=await p.evaluate(()=>{
+    const app=KW.wm.list().find(w=>w.appId==="wayland"&&w.meta.id==="firefox")
+    KW.wm.minimize(app.id)
+    KW.wm.focus("app-web")
+    return app.id
+   })
+   await web.getByLabel("Watch inside Dusk").fill("linux desktop")
+   await web.getByRole("button",{name:"Search YouTube"}).click()
+   await p.waitForFunction(id=>KW.wm.focused()===id,id)
+   await p.waitForFunction(id=>/linux desktop/i.test(KW.wm.get(id)?.title||""),id,{timeout:180000})
+   assert.deepEqual(await p.evaluate(()=>KW.windows.list().map(w=>w.name)),["console","firefox"])
+   console.log("YouTube search opened in the existing Firefox window")
+  }else{
+   await p.locator('[data-shortcut="packages"]').click()
+   await p.locator('[data-entry="galculator"]').getByRole("button",{name:"Install & run"}).click()
+   await p.waitForFunction(()=>KW.wm.list().some(w=>w.appId==="wayland"&&w.meta.id==="galculator"),null,{timeout:180000})
+  }
+  await p.evaluate(name=>{
+    KW.wm.snap(KW.wm.list().find(w=>w.appId==="wayland"&&w.meta.id===name).id,"right")
+    KW.wm.focus("app-access")
+  },program)
+  await p.waitForFunction(name=>JSON.parse(localStorage.getItem("dusk.workspace.1.debian")||"null")?.windows.some(w=>w.data.program===name&&w.frame.snap==="right"),program)
+  await p.getByRole("button",{name:"Sync now"}).click()
+  await p.locator(".dusk-sync-note[data-phase=saved]").waitFor()
+ }
  if(process.env.SCREENSHOT)await p.screenshot({path:process.env.SCREENSHOT})
  const one=p
  p=await device("dusk-two")
@@ -94,6 +131,13 @@ try{
  await p.locator('#win-app-files [aria-label="hello.sh"]').waitFor({state:"attached"})
  assert.equal(await p.getByLabel('Document text').inputValue(),"hello other device")
  console.log("Restored open folder and unsaved draft from second profile")
+ if(graphical){
+  await p.locator("#win-reopen-"+program).getByRole("button",{name:/^Reopen /}).waitFor({state:"attached"})
+  assert.equal(await p.evaluate(name=>KW.wm.get("reopen-"+name).snap,program),"right")
+  assert.deepEqual(await p.evaluate(()=>KW.windows.list().map(w=>w.name)),["console"])
+  assert.notEqual((await p.evaluate(name=>KW.vm.exec("sh",["-c",'command -v "$1"',"test",name]),program==="firefox"?"firefox-esr":program)).exitCode,0)
+  console.log("A graphical app followed the session without installing or starting software on device two")
+ }
  await p.evaluate(()=>KW.wm.minimize("app-files"))
  await p.waitForFunction(()=>document.querySelector(".dusk-sync-note[data-phase=saved]"))
  await p.waitForTimeout(1500)
