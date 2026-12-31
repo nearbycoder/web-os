@@ -42,10 +42,14 @@ const isInstalled=(d:TerminalApp,set:Set<string>)=>{
 }
 interface Guard {busy:boolean}
 
-export function openPackages() {
-  if(wm.get(id)) {wm.focus(id);return}
+export function openPackages(section?:string) {
+  if(wm.get(id)) {
+    wm.focus(id)
+    if(section)window.dispatchEvent(new CustomEvent("dusk-packages",{detail:section}))
+    return
+  }
   const guard:Guard={busy:false}
-  appWindow("packages",<Packages guard={guard}/>,{
+  appWindow("packages",<Packages guard={guard} initial={section}/>,{
     w:893,h:596,minW:380,
     onClose:()=>{
       if(guard.busy){wm.minimize(id);notify("Package manager is still working.");return false}
@@ -53,8 +57,16 @@ export function openPackages() {
   })
 }
 
-function Packages({guard}:{guard:Guard}) {
-  const [section,setSection]=useState("discover")
+function Packages({guard,initial}:{guard:Guard;initial?:string}) {
+  const [section,setSection]=useState(initial||"discover")
+  useEffect(()=>{
+    function navigate(e:Event){
+      const target=(e as CustomEvent).detail
+      if(buttons.some(button=>button.id===target))switchTo(target)
+    }
+    window.addEventListener("dusk-packages",navigate)
+    return ()=>window.removeEventListener("dusk-packages",navigate)
+  },[])
   const [query,setQuery]=useState("")
   const [installed,setInstalled]=useState(new Set<string>())
   const [error,setError]=useState("")

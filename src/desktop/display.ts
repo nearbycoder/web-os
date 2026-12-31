@@ -4,23 +4,41 @@ import { openSection } from "@uk/sysapps.ts"
 
 type InstallPrompt = Event & {prompt:()=>Promise<unknown>}
 let installPrompt:InstallPrompt|undefined
+let installed=false
 window.addEventListener("beforeinstallprompt",event=>{
   event.preventDefault()
   installPrompt=event as InstallPrompt
 })
 window.addEventListener("appinstalled",()=>{
   installPrompt=undefined
+  installed=true
+  window.dispatchEvent(new Event("dusk-installed"))
   KW.ui?.toast("Dusk OS installed. Open it from your apps.")
 })
 
-const standalone=()=>matchMedia("(display-mode: standalone)").matches ||
-  matchMedia("(display-mode: fullscreen)").matches ||
+const standalone=()=>installed||matchMedia("(display-mode: standalone)").matches ||
+  (matchMedia("(display-mode: fullscreen)").matches&&!document.fullscreenElement) ||
   !!(navigator as Navigator & {standalone?:boolean}).standalone
 const apple=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent)||
   (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1)
 
+export function useInstalled(){
+  const [active,setActive]=useState(standalone)
+  useEffect(()=>{
+    const changed=()=>setActive(standalone())
+    const display=matchMedia("(display-mode: standalone)")
+    display.addEventListener("change",changed)
+    window.addEventListener("dusk-installed",changed)
+    return ()=>{
+      display.removeEventListener("change",changed)
+      window.removeEventListener("dusk-installed",changed)
+    }
+  },[])
+  return active
+}
+
 export async function installDesktop() {
-  if(standalone()&&!document.fullscreenElement){
+  if(standalone()){
     KW.ui?.toast("Dusk OS is already running as an app.")
     return
   }
@@ -32,7 +50,7 @@ export async function installDesktop() {
   const steps=apple()?
     "Open this site in Safari, tap Share and choose Add to Home Screen. Enable Open as Web App if shown, then tap Add. Launch Dusk from your Home Screen to hide browser controls.":
     /Android/.test(navigator.userAgent)?
-    "Open your browser menu and choose Install app or Add to Home screen. Launch Dusk from your home screen for a full-screen desktop.":
+    "In Chrome, open the ⋮ menu and choose Add to Home screen, then Install. If Install app is shown, choose it directly. Launch Dusk from your home screen.":
     "Open the browser menu in Chrome or Edge and choose Install Dusk OS or Install page as app. In Safari on Mac, choose File → Add to Dock."
   if(await KW.ui?.ask({title:"Install Dusk OS",msg:steps+" For offline use, save a copy in Settings → Storage. Back up existing work before switching browsers or app profiles.",ok:"Storage settings",cancel:"Done"}))openSection("storage")
 }

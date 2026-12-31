@@ -201,3 +201,15 @@
   #app.compact #dusk-shortcuts .dusk-pixel {width:47px;height:47px}
 }
 .dusk-home-clock small {font-size:.29em;letter-spacing:0;margin-left:6px}
+
+#dusk-shortcuts button { -webkit-touch-callout:none; -webkit-user-select:none }
+#dusk-shortcuts button[aria-expanded="true"] {background:#c0c0fa3d;border-color:#ccc7ff7a}
+#dusk-shortcuts button span {max-width:100%;text-overflow:ellipsis;overflow:hidden}
+#dusk-shortcuts .shortcut-rename {display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;width:108px;height:87px;gap:3px}
+#dusk-shortcuts .shortcut-rename input {background:#202039;color:#fff;font-size:13px;width:100%;padding:2px 4px;text-align:center;outline:2px solid #aba2fb;border-radius:4px}
+#app.compact #dusk-shortcuts .shortcut-rename {width:100%;max-width:123px;margin:auto}
+#dusk-shortcut-menu {min-width:202px;font-family:inherit;font-size:13px}
+#dusk-shortcut-menu button svg {width:15px;height:15px;flex:none}
+:root[data-desktop="dusk"] #topbar #dusk-install {color:#ffe4d7;display:flex;gap:5px;font-size:12px;font-weight:590;padding-inline:9px;margin-inline-end:5px;border-radius:7px;background:#ffb48e15}
+:root[data-desktop="dusk"] #topbar #dusk-install:hover {background:#ffb48e33}
+@media (max-width:1080px) {:root[data-desktop="dusk"] #topbar #dusk-install {display:none}}

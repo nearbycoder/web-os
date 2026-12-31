@@ -20,7 +20,7 @@ import { wm, useWm } from "@uk/wm.ts"
 import { openSection, openSettings, showSystem } from "@uk/sysapps.ts"
 import { newTerminalWindow } from "@uk/terminals.ts"
 import { toggleLauncher } from "@uk/launcher.ts"
-import { installDesktop, useFullScreen } from "./display"
+import { installDesktop, useFullScreen, useInstalled } from "./display"
 import { openApp } from "../apps/registry"
 import { useCompact } from "@uk/components/Workspace.tsx"
 
@@ -78,12 +78,13 @@ export function TopBar() {
       className={"dusk-menu dusk-menu-"+id}>{content||title}</BarMenu>
   }
   const full=useFullScreen()
+  const installed=useInstalled()
   const clock=now.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})
   return <header id="topbar" aria-label="Menu bar" onMouseDown={e=>e.preventDefault()}>
     <nav className="tb-left" aria-label="Desktop menus">
       {menu("home","Dusk OS",()=>[
         {label:"Dusk Guide",icon:<BookOpen/>,run:()=>openApp("guide")},
-        {label:"Install on this device…",icon:<Download/>,run:()=>void installDesktop()},
+        installed?{label:"Offline storage",icon:<HardDrive/>,run:()=>openSection("storage")}:{label:"Install on this device…",icon:<Download/>,run:()=>void installDesktop()},
         {label:"System information",icon:<Cpu/>,run:showSystem},
         null,
         {label:"Applications",icon:<Search/>,run:toggleLauncher},
@@ -139,6 +140,7 @@ export function TopBar() {
     <nav className="tb-right" aria-label="Status">
       {!!errors&&<button title="View errors" aria-label="View errors" className="tb-btn" onClick={()=>openSection("errors")}><AlertCircle size={16} color="#ff918a"/></button>}
       {compact&&win&&<button className="tb-btn" id="dusk-home" aria-label="Show desktop" title="Show desktop" onClick={()=>windows.forEach(w=>wm.minimize(w.id))}><House size={17}/></button>}
+      {!installed&&!compact&&<button className="tb-btn" id="dusk-install" title="Install on this device" aria-label="Install Dusk OS" onClick={()=>void installDesktop()}><Download size={14}/> Install</button>}
       <button className="tb-btn" id="dusk-full" title={full.label} aria-label={full.label} aria-pressed={full.active} onClick={()=>void full.toggle()}>{full.active?<Minimize size={17}/>:<Fullscreen size={17}/>}</button>
       <button className="tb-btn" id="dusk-find" title="Search applications" aria-label="Search applications" onClick={toggleLauncher}><Search size={16}/></button>
       <button id="tb-tailnet" className="tb-btn" title="Remote Access and Tailscale" aria-label="Remote Access and Tailscale" onClick={()=>openApp("access")}><Tailnet online={tailscale.state==="running"}/></button>
