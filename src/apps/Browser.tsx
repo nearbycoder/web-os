@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, Copy, ExternalLink, Flame, Globe, House, Package, RefreshCw, Search, SquareTerminal, Star, X } from "lucide-react"
 import { useWindowData } from "../session/content"
 import type { BrowserView } from "../session/model"
@@ -12,7 +12,9 @@ import { openSection } from "@uk/sysapps.ts"
 import { address, engines, pageLabel, search, type Engine, type Page, type Result } from "../machine/navigation.ts"
 import { Pixel } from "../desktop/Pixel"
 import { Alert, appWindow, ask, message, notify } from "./common"
-import { report } from "./registry"
+import { openApp, report } from "./registry"
+import { YouTube } from "./YouTube"
+import { youtubeTarget } from "../machine/youtube"
 import "./browser.css"
 
 export function openBrowser(restore?:BrowserView) {
@@ -64,7 +66,7 @@ function Results({page}:{page:Extract<Page,{kind:"results"}>}) {
   </section>
 }
 
-function Embedded({url}:{url:string}){
+function Embedded({url,firefox}:{url:string;firefox:ReactNode}){
   const frame=useRef<HTMLIFrameElement>(null)
   useEffect(()=>{
     const el=frame.current!
@@ -76,7 +78,7 @@ function Embedded({url}:{url:string}){
   return <>
     <div className="ds-bar web-frame-note">
       <span>Some sites block embedded pages. Use a device tab for sign-in or if the page is blank.</span>
-      <a className="ds-button" {...links} href={url}>Open in tab <ExternalLink/></a>
+      <div className="ds-row">{firefox}<a className="ds-button" {...links} href={url}>Open in tab <ExternalLink/></a></div>
     </div>
     <iframe ref={frame} title={"Embedded site · "+new URL(url).hostname} sandbox="allow-forms allow-scripts" referrerPolicy="no-referrer" />
   </>
@@ -95,10 +97,13 @@ function Browser({restore}:{restore?:BrowserView}) {
   const [revision,reload]=useState(0)
   const locationField=useRef<HTMLInputElement>(null)
   const net=useRoute()
-  const network=net.mode!=="browser"||!!KW.config.wisp?.length
+  const network=KW.config.net&&(net.mode!=="browser"||!!KW.config.wisp?.length)
+  const [preferFirefox,setPreferFirefox]=useState(()=>store("web-firefox")==="on")
+  const useFirefox=preferFirefox&&KW.config.guest==="debian"
   const [running,setRunning]=useState(false)
   const canEmbed="credentialless" in HTMLIFrameElement.prototype
   const active=page.kind==="site"?page.url:null
+  const video=active?youtubeTarget(active):null
   const saved=active&&marks.includes(active)
   const update=(p:Page)=>{
     setInput(pageLabel(p))
@@ -106,12 +111,17 @@ function Browser({restore}:{restore?:BrowserView}) {
     setError("")
   }
   function go(p:Page) {
+    if (useFirefox&&(p.kind==="site"||p.kind==="external")&&!(canEmbed&&youtubeTarget(p.url)?.player)) {
+      if(!network){setError("Linux Firefox needs a network route. Open Remote Access or turn off Open full sites in Linux Firefox.");return}
+      if(!running)void startFirefox(p.url).catch(report)
+      return
+    }
     if (p.kind==="external") { openOutside(p.url);return }
     if (p.kind==="guest") {
       if(!openPreview(p.port,p.path)) setError("Guest Preview is unavailable. Start Linux and check the port.")
       return
     }
-    if (p.kind==="site" && (new URL(p.url).origin===location.origin||!canEmbed||!p.url.startsWith("https:"))) {
+    if (p.kind==="site" && !youtubeTarget(p.url) && (new URL(p.url).origin===location.origin||!canEmbed||!p.url.startsWith("https:"))) {
       openOutside(p.url)
       return
     }
@@ -140,19 +150,26 @@ function Browser({restore}:{restore?:BrowserView}) {
     locationField.current?.focus()
     locationField.current?.select()
   }
-  async function startFirefox() {
+  async function startFirefox(url?:string) {
     const unavailableReason=unavailable(firefox)
     if(unavailableReason) {
       if(await ask("Firefox in Linux","Firefox "+unavailableReason,KW.config.guest==="alpine"?"Distributions":"Settings"))
         openSection(KW.config.guest==="alpine"?"distro":"boot")
       return
     }
-    const ok=await ask("Firefox for Debian","The first launch installs Firefox ESR and its dependencies in Linux. Allow several minutes and at least 2 GiB of guest RAM. "+
-      (network?"Firefox will use your configured network.":"Local sites work immediately. External sites in Firefox need your own Tailscale exit node or a trusted network proxy."),"Start Firefox")
-    if(!ok)return
+    const vm=KW.ready&&await KW.ready()
+    const installed=vm&&(await vm.exec("sh",["-c","command -v firefox-esr"])).exitCode===0
+    if(!installed){
+      const ok=await ask("Firefox for Debian","The first launch installs Firefox ESR and its dependencies in Linux. Allow several minutes and at least 2 GiB of guest RAM. "+
+        (network?"Firefox will use "+routeLabel(net)+".":"To load external sites, connect to Dusk Connect or an exit node in Remote Access."),"Start Firefox")
+      if(!ok)return
+    }
     setRunning(true)
-    try{await launch(firefox)}finally{setRunning(false)}
+    try{await launch(firefox,url)}finally{setRunning(false)}
   }
+  const firefoxButton=network&&active
+    ?<button className="ds-button" disabled={running} onClick={()=>void startFirefox(active).catch(report)}><Flame/>{running?"Starting Firefox…":"Open in Linux Firefox"}</button>
+    :<button className="ds-button" title="Connect Linux to the internet for full sites in Firefox" onClick={()=>openApp("access")}><Flame/>Set up Linux internet</button>
   return <div className="ds-app web-app" onKeyDown={e=>{
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="l"){e.preventDefault();pick(engine)}
   }}>
@@ -172,7 +189,10 @@ function Browser({restore}:{restore?:BrowserView}) {
       </div>
     </form>
     <Alert error={error}/>
-    {active?<Embedded url={active} key={revision}/>:<div className="ds-scroll web-scroll" key={index+"-"+revision}>
+    {active&&video?<YouTube key={index+"-"+revision} url={active} player={video.player} canEmbed={canEmbed}
+      go={url=>go({kind:"site",url})} firefox={firefoxButton}/>:
+    active&&canEmbed?<Embedded url={active} key={revision} firefox={firefoxButton}/>:
+    active?<div className="ds-bar web-frame-note"><a href={active} className="ds-button" {...links}>Open in tab <ExternalLink/></a>{firefoxButton}</div>:<div className="ds-scroll web-scroll" key={index+"-"+revision}>
       {page.kind==="results"?<Results page={page}/>:<>
         <div className="web-start">
           <div className="web-mast"><Pixel id="web" size={52}/><h1>Browser</h1></div>
@@ -183,7 +203,7 @@ function Browser({restore}:{restore?:BrowserView}) {
               spellCheck={false} autoCapitalize="off" autoComplete="off" enterKeyHint="go" />
             <button aria-label="Search" title="Search">{engine==="Web"?<ArrowUpRight/>:<ArrowRight/>}</button>
           </form>
-          <p>{engine==="Web"?"Web searches open in your device’s browser. "+(canEmbed?"Try a URL here or enter localhost:3000.":"Enter localhost:3000 for a Linux server."):
+          <p>{engine==="Web"?(useFirefox?"Searches and full sites open in Linux Firefox. ":"Web searches open in your device’s browser. ")+(canEmbed?"Paste a YouTube video link to watch here, or enter localhost:3000.":"Enter localhost:3000 for a Linux server."):
             engine==="npm"?"Find public packages and copy install commands for Terminal.":"Read article introductions without leaving Dusk."}</p>
         </div>
         <div className="web-grid">
@@ -192,6 +212,10 @@ function Browser({restore}:{restore?:BrowserView}) {
           <button onClick={()=>{if(!openPreview())notify("Guest Preview is unavailable.")}}><SquareTerminal/>Guest Preview</button>
           <button disabled={running} title="Install or start Firefox ESR inside Debian" onClick={()=>void startFirefox().catch(report)}><Flame/>Linux Firefox</button>
         </div>
+        {KW.config.guest==="debian"&&(network||preferFirefox)&&<label className="web-preference">
+          <input type="checkbox" checked={preferFirefox} onChange={e=>{const on=e.currentTarget.checked;setPreferFirefox(on);store("web-firefox",on?"on":"off")}}/>
+          Open full sites in Linux Firefox
+        </label>}
         {marks.length>0&&<section className="web-marks"><h2>Bookmarks</h2>
           {marks.map(url=><div className="ds-row" key={url}>
             <button title={url} onClick={()=>go({kind:"site",url})}><Globe/>{url}</button>
@@ -201,8 +225,8 @@ function Browser({restore}:{restore?:BrowserView}) {
         </section>}
       </>}
     </div>}
-    <footer className="ds-bar ds-foot"><span>{network?routeLabel(net):"Device browser · public packages"}</span><div className="ds-space"/>
-      <button type="button" onClick={()=>openSection("network")}>Network settings</button>
+    <footer className="ds-bar ds-foot"><span>{network?"Linux · "+routeLabel(net):"Device browser · public packages"}</span><div className="ds-space"/>
+      <button type="button" onClick={()=>openApp("access")}>Remote Access</button><button type="button" onClick={()=>openSection("network")}>Network settings</button>
     </footer>
   </div>
 }

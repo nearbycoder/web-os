@@ -5,7 +5,7 @@ export async function checks(p,distro,base,activate){
  const say=(...args)=>console.log(distro,Math.round(performance.now()/1000),...args)
  const bypass=[],connected=[]
  p.on("pageerror",e=>say("error",e.message.slice(0,150)))
- p.on("console",m=>{if(m.type()==="error")say("console",m.text().slice(0,105))})
+ p.on("console",m=>{if(m.type()==="error")say("console",m.text().slice(0,210))})
  p.on("request",r=>{if(!r.url().startsWith(base)&&/mirrors\.sdu|tux\.si|npmjs|nodejs\.org|deb\.debian|alpinelinux\.org/.test(r.url()))bypass.push(new URL(r.url()).hostname)})
  p.on('websocket',ws=>{if(ws.url().startsWith("ws://127.0.0.1:43127"))connected.push(new URL(ws.url()).searchParams.get("host"))})
  const run=async c=>{
@@ -39,5 +39,7 @@ if(import.meta.main){
 const engine=process.env.FF?firefox:process.env.WK?webkit:chromium
 const b=await engine.launch(process.env.WK?{executablePath:process.env.WK_PATH}:{})
 const p=await b.newPage({viewport:{width:1440,height:900}})
-try{await checks(p,process.argv[2]||"debian",process.env.BASE||"http://127.0.0.1:42971/")}finally{await b.close()}
+try{
+ if(process.env.LOCAL_ACCESS==="1")await p.context().grantPermissions(["local-network-access"],{origin:new URL(process.env.BASE||"http://127.0.0.1:42971").origin})
+ await checks(p,process.argv[2]||"debian",process.env.BASE||"http://127.0.0.1:42971/")}finally{await b.close()}
 }

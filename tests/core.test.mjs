@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { gzipSync } from "node:zlib"
 import { generateKeyPairSync } from "node:crypto"
+import { youtubeTarget } from "../src/machine/youtube.ts"
 import { address } from "../src/machine/navigation.ts"
 import { resolvePath, parseListing, validateName, HOME } from "../src/machine/paths.ts"
 import { publicKey, tailnetAddress } from "../src/machine/remote.ts"
@@ -152,4 +153,15 @@ test("one explicitly offered file crosses the virtual network, in either directi
   assert.equal(await send(["0\nempty\n"]),"OK\n")
   assert.equal(received.size,0)
   backend.close()
+})
+
+test("YouTube links use only the fixed player origin and explicit supported fields",()=>{
+  const id="jNQXAC9IVRw",player="https://www.youtube-nocookie.com/embed/"+id+"?"
+  for(const u of ["https://www.youtube.com/watch?v="+id,"https://m.youtube.com/shorts/"+id,"https://youtube.com/live/"+id,"https://youtu.be/"+id,"https://www.youtube-nocookie.com/embed/"+id]){
+    const value=youtubeTarget(u+(u.includes("?")?"&":"?")+"autoplay=1&t=1m5s&origin=https://evil.example")
+    assert.equal(value.player,player+"start=65&playsinline=1")
+  }
+  assert.equal(youtubeTarget("https://www.youtube.com/playlist?list=PL00123456789").player,"https://www.youtube-nocookie.com/embed/videoseries?list=PL00123456789&playsinline=1")
+  for(const u of ["/","/watch?v=too-short","/channel/000","/search?q=hello","/watch?v=hello%2Fworld","/embed/videoseries"])assert.equal(youtubeTarget("https://youtube.com"+u).player,null)
+  for(const u of ["https://youtube.com.example.org/","https://youtube.com:444/","https://youtube.com@evil.example","https://login@youtube.com/","https://evil.youtu.be/","javascript:alert(0)"])assert.equal(youtubeTarget(u),null)
 })

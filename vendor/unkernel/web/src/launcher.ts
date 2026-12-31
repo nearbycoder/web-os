@@ -76,6 +76,7 @@
 // CPUs than it needs) is listed
 // but disabled, with why; so is one whose `packages` leave out this boot's
 // distro (?distro=).
+import { route } from "@dusk/connect/route.ts";
 import { requiresInternet } from "@dusk/machine/catalog.ts";
 import { createElement } from "react";
 import { isPageApp, type AppDef, type AppDownload, type AppFiles, type Distro, type TerminalApp } from "./apps/types.ts";
@@ -142,8 +143,8 @@ const DISTRO_NAMES: Record<Distro, string> = { alpine: "Alpine", debian: "Debian
 /** Why the app cannot run on this page, or null. */
 export function unavailable(d: AppDef): string | null {
 	if (isPageApp(d)) return d.unavailable?.() ?? null;
-	if (requiresInternet.has(d.id) && !KW.config.wisp?.length && !ui$().get().tailscale.exitNode?.usable)
-		return "requires internet access. Choose a Tailscale exit node or configure a trusted Wisp server in Settings → Network.";
+	if (requiresInternet.has(d.id) && route().mode === "browser" && !KW.config.wisp?.length && !ui$().get().tailscale.exitNode?.usable)
+		return "requires internet access. Open Remote Access to use Dusk Connect or a Tailscale exit node.";
 	if (d.needs?.display && !KW.config.display) return "needs the display (off with ?display=0)";
 	if (d.needs?.net && !KW.config.net) return "needs the network (off with ?net=0)";
 	if (d.needs?.sound && !KW.config.sound) return "needs sound (off with ?sound=0)";
@@ -542,7 +543,7 @@ async function prepare(vm: KernelHandle, d: TerminalApp, dir: string, ctl: Insta
 // when Ctrl-C stops run.sh.
 const WRAP_SH = `trap : INT
 printf '\\033[90m$ cd %s && ./run.sh\\033[0m\\n' "$2"
-cd && cd "$1" && ./run.sh
+cd && cd "$1" && if [ -n "$4" ]; then firefox-esr --new-tab "$4"; else ./run.sh; fi
 s=$?
 [ "$3" = close ] && [ "$s" = 0 ] && exit 0
 printf '\\033[90m[run.sh ended (status %s); ./run.sh runs it again]\\033[0m\\n' "$s"
@@ -585,7 +586,15 @@ export const appTerminal = (d: AppDef) => KW.windows?.list().find((w) => w.n !==
  * installer's. Resolves once the app runs (with ports: once the preview
  * opened or failed), or the installer was cancelled or closed.
  */
-export async function launch(d: AppDef): Promise<void> {
+export async function launch(d: AppDef, browserUrl?: string): Promise<void> {
+	// An address is a positional argument, never interpolated into a shell
+	// script or saved in app files. Only Firefox accepts a launch address.
+	let url = "";
+	if (browserUrl && d.id === "firefox") {
+		const parsed = new URL(browserUrl);
+		if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password) throw Error("Use a web address without an embedded login.");
+		url = parsed.href;
+	}
 	const ui = KW.ui!;
 	const why = unavailable(d);
 	if (why) { ui.toast(`${d.title}: ${why}`); return; }
@@ -593,6 +602,11 @@ export async function launch(d: AppDef): Promise<void> {
 	const vm = KW.vm as KernelHandle | undefined;
 	if (!KW.windows || !vm) { ui.toast("The system is not running yet"); return; }
 	const open = appTerminal(d);
+	if (open && url) {
+		// Firefox sends this to its existing window if that profile is running.
+		await KW.windows.open({file:"/bin/sh", args:["-lc",'exec firefox-esr --new-tab "$1"', "sh",url], name:"firefox-link"});
+		return;
+	}
 	if (open) return selectTerminal(open.n);
 	if (showInstaller(d.id)) return;
 	if (starting.has(d.id)) return;
@@ -628,14 +642,14 @@ export async function launch(d: AppDef): Promise<void> {
 				throw e;
 			}
 		}
-		await start(vm, d, dir);
+		await start(vm, d, dir, url);
 	} catch (e) {
 		ui.toast(`${d.title}: ${(e as Error)?.message ?? e}`);
 	}
 }
 
 /** Step 3 and 4 at the top of this file: the app's terminal, then its ports. */
-async function start(vm: KernelHandle, d: TerminalApp, dir: string): Promise<void> {
+async function start(vm: KernelHandle, d: TerminalApp, dir: string, url: string): Promise<void> {
 	const ui = KW.ui!;
 	starting.add(d.id);
 	const wayland = !!d.needs?.wayland;
@@ -645,7 +659,7 @@ async function start(vm: KernelHandle, d: TerminalApp, dir: string): Promise<voi
 		// A Wayland app's terminal is only its log: it closes with the app when run.sh ends well (WRAP_SH's "close"), and stays after a failure.
 		// A Wayland app's window is the app, but it can take a while to appear: its terminal (the log) shows until then, and the window takes the focus when it maps.
 		const opened = KW.windows!.open({
-			name: d.id, file: "/bin/sh", args: ["-lc", WRAP_SH, "sh", dir.replace(/^~\//, ""), dir, ...(wayland ? ["close"] : [])],
+			name: d.id, file: "/bin/sh", args: ["-lc", WRAP_SH, "sh", dir.replace(/^~\//, ""), dir, ...(wayland ? ["close", url] : [])],
 			window: d.terminal === "window" ? "new" : undefined,
 		});
 		starting.delete(d.id); // the terminal is listed from here on

@@ -100,6 +100,10 @@ function Guide({topic}:{topic:number}) {
       <p>By default, the browser downloads public npm, Debian and Alpine packages. For Linux web access, use Remote Access → Get Dusk Connect. Connect reaches public sites on ports 80 and 443. Choose a trusted Tailscale computer to send package downloads through your tailnet.</p>
       <p>A selected Tailscale exit node takes priority for the main machine. You can also configure a Wisp proxy in Network. Network providers can see destinations and unencrypted traffic. Use secure protocols and servers you trust.</p>
       <div className="ds-row"><Action label="Remote Access" run={()=>openApp("access")}/><Action label="Network settings" run={()=>openSection("network")}/></div>
+      <h3>YouTube and full websites</h3>
+      <p>Paste a video or playlist link into Browser to watch here where supported. Some sites only open in a full browser. Try <b>Open YouTube</b> for a device tab. For the full site inside Dusk, select Debian, set up Linux internet in Remote Access and choose <b>Open in Linux Firefox</b>.</p>
+      <p>You can set Firefox to open full sites and web searches from the start page. The embedded player and device tabs use your device’s connection. Linux Firefox uses the configured Linux route.</p>
+      <Action label="Browser" run={()=>openApp("web")}/>
       <h3>Preview a local website</h3>
       <p>Install Python 3 and run the command below from a folder you want to serve. In App Center → Run, open port 8000. Stop the server with Ctrl+C.</p>
       <pre>python3 -m http.server 8000 --bind 127.0.0.1</pre>
