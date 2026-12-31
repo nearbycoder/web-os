@@ -4,4 +4,40 @@ A desktop that runs on the visiting device. [unkernel](https://github.com/pithin
 
 The desktop is served as static files. CPU, memory and disk storage come from the visitor's device. Each browser profile and site address has its own disks. Connections to a private Tailscale network are optional.
 
-Dusk's original code is [MIT licensed](LICENSE). Third-party software, including the kernels, operating system images, fonts and emulators, retains its respective licenses.
+## Start
+
+Open [os.nearbycoder.com](https://os.nearbycoder.com) in a current browser. Choose the full-screen button on the right of the menu bar or use **Dusk OS → Install on this device**. On an iPhone, use Safari’s **Share → Add to Home Screen**. On touch devices, tap an app to start and use the home button to return.
+
+- **Files** and **Text Editor** work with the main Linux disk. Upload or download files explicitly. Under **Settings → Storage** you can export a backup or save boot files for offline use.
+- **App Center** installs Linux packages and launches command-line and Wayland programs. Try `npm ping` or `npx --yes cowsay Hello` in Terminal. The first Node command downloads the runtime. Public npm reads use the device’s connection. Private registries, publishing and arbitrary guest sockets require a separate network configuration.
+- **Browser** has web search, bookmarks, npm and Wikipedia results, and previews for guest web servers such as `localhost:3000`. External sites may require a device tab. **Linux Firefox** installs Firefox ESR inside Debian. For its external web traffic, select your own Tailscale exit node or a trusted Wisp server.
+- **Bloody Kernel** opens a second machine with x86-64 Alpine tools. Type `exit` at the root prompt to sync and power off. Use **Exchange** with `dusk-get` and `dusk-send FILE` to transfer files. The disk has its own backup and restore controls.
+- **Remote Access** connects the running main guest to your own tailnet and offers key-only SSH. The client device must stay awake with the tab running. Opening the public address on another device starts its own machine.
+
+## Build and host
+
+Use Linux, Node.js 24.20 or newer, npm, curl, GNU tar, xz, fakeroot and e2fsprogs. The builder uses sparse files and needs no mounts or root. On Linux x86-64 you can set `DUSK_PORTABLE_TOOLS=1` to use pinned local copies of the disk tools.
+
+```sh
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm start
+```
+
+Visit [localhost:42971](http://127.0.0.1:42971). The first build fetches pinned, verified releases. Use `npm run dev` while editing. The generated `dist/` directory is the entire runtime. Host its contents at the root of a dedicated HTTPS origin. Keep `.gz` files as binary gzip archives, serve WebAssembly as `application/wasm` and enable byte ranges. See [public/_headers](public/_headers) or [vercel.json](vercel.json) for cross-origin isolation and caching headers. Basic hosts without these headers rely on a service worker and a reload.
+
+The linked Vercel project automatically builds changes to `main`. Merging a pull request into `main` deploys the resulting commit. There are no service credentials or server-side VM processes in the public app.
+
+For private hosting on a Linux machine already signed in to Tailscale, run `tools/deploy-tailnet.sh` after building. It sets up a user service on loopback and Tailscale Serve over HTTPS. Check it with `tools/deploy-tailnet.sh status` and disable it with `tools/deploy-tailnet.sh stop`. This is separate from signing the guest in to a tailnet.
+
+## Limits
+
+The main machine supports up to 4 GiB RAM, plus optional swap. Its sparse virtual disk can grow to 1 TiB subject to the browser's storage quota and real free space. Bloody Kernel supports up to 2047 MiB RAM and a separate 64 GiB disk. Mobile defaults are smaller. Browser data can be evicted or cleared. Back up any important disks before changing browsers, domains or profiles. Treat backups as private.
+
+Only trusted guest applications should be installed. Native hardware, graphics, networking and CPU support vary. A browser tab can be suspended by the OS. Guest programs cannot assume access to arbitrary host files or peripherals.
+
+## License
+
+Dusk's original code is [MIT licensed](LICENSE). Third-party software, including the kernels, operating system images, fonts and emulators, retains its respective licenses. See [third-party notices and sources](docs/NOTICES.md).

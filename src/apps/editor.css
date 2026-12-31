@@ -1,0 +1,12 @@
+.ds-app .ds-text {
+  outline:0;resize:none;padding:18px 21px;flex:1;min-width:0;min-height:0;
+  font-family:var(--font-mono);font-size:13.5px;line-height:1.65;tab-size:4;
+  background:var(--ds-base);color:var(--color-fg);caret-color:var(--color-accent);
+  user-select:text;overscroll-behavior:contain
+}
+.ds-app .ds-text:focus-visible {outline:none}
+.ds-text::selection {background:#b796fe57}
+@container (width<430px) {
+  .editor-app .ds-button {padding-inline:6px}
+  .ds-app .ds-text {font-size:15px;padding:12px}
+}

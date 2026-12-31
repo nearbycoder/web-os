@@ -1,0 +1,11 @@
+#!/bin/sh
+# The browser handles this reserved address inside the VM network adapter.
+set -eu
+file=${1:-}
+[ -f "$file" ] && [ -r "$file" ] || { echo "Usage: dusk-send FILE" >&2; exit 1; }
+bytes=$(stat -Lc %s -- "$file")
+[ "$bytes" -le 67108864 ] || { echo "Exchange accepts up to 64 MiB." >&2; exit 1; }
+name=$(basename -- "$file")
+reply=$({ printf '%s\n%s\n' "$bytes" "$name"; cat -- "$file"; } | nc -w 30 198.51.100.254 8431)
+[ "$reply" = OK ] || { echo "Transfer refused. Clear the previous file in Exchange and try again." >&2; exit 1; }
+printf 'Ready in Exchange: %s\n' "$name"

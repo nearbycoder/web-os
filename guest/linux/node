@@ -1,0 +1,42 @@
+#!/bin/sh
+# Dusk OS · local Node.js launcher. Installed in the guest, never on the host.
+set -eu
+tool=${0##*/}
+case "$tool" in node|npm|npx) ;; *) exit 127 ;; esac
+base="$HOME/.local/share/dusk"
+command_dir="$base/node-v24.24.0-linux-arm64/bin"
+mkdir -p "$base"
+exec 9>"$base/node.lock"
+flock 9
+if [ -e /etc/alpine-release ]; then
+  if [ ! -x /usr/bin/npm ] || [ ! -x /usr/bin/node ]; then
+    printf '%s\n' 'Dusk · Installing Node.js and npm from Alpine…' >&2
+    sudo /etc/kw-apk-enable
+    sudo apk add nodejs npm >&2
+  fi
+  command_dir=/usr/bin
+elif [ ! -x "$command_dir/node" ]; then
+  printf '%s\n' 'Dusk · Preparing Node.js 24 and npm for this device (56 MiB, once)…' >&2
+  tmp=$(mktemp -d "$base/.node.XXXXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+  case "$(cat "$base/npmrc" 2>/dev/null)" in
+    *npm.dusk.internal*) url=http://runtime.dusk.internal ;;
+    *) url=https://nodejs.org/dist/v24.24.0 ;;
+  esac
+  wget -qO "$tmp/node.tar.gz" "$url/node-v24.24.0-linux-arm64.tar.gz" || {
+    echo 'Node download failed. Enable package networking and check the desktop host.' >&2;exit 1;
+  }
+  printf '%s  %s\n' 'b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8' "$tmp/node.tar.gz" | sha256sum -c --status || {
+    echo 'Node download failed its integrity check.' >&2;exit 1;
+  }
+  tar -xzf "$tmp/node.tar.gz" -C "$tmp" --no-same-owner
+  mv "$tmp/node-v24.24.0-linux-arm64" "$base/"
+  rm -rf "$tmp"
+  trap - EXIT
+fi
+exec 9>&-
+if [ "$tool" != node ]; then
+  # A project or user .npmrc, command flags and env settings take priority.
+  export NPM_CONFIG_GLOBALCONFIG=${NPM_CONFIG_GLOBALCONFIG:-"$base/npmrc"}
+fi
+exec "$command_dir/$tool" "$@"

@@ -1,0 +1,21 @@
+.blood .blood-state {display:flex;align-items:center;gap:8px;font-size:12px;font-weight:550;min-width:0}
+.blood-state::before {content:"";width:8px;height:8px;flex:none;border-radius:50%;background:#a1a0b9}
+.blood-state[data-state="starting"]::before,.blood-state[data-state="busy"]::before {background:#ffca81;box-shadow:0 0 7px #ffca8166}
+.blood-state[data-state="running"]::before {background:#70e5ac;box-shadow:0 0 7px #70e5ac66}
+.blood-options {padding:10px 14px;display:flex;flex-direction:column;gap:8px;overflow:auto;max-height:53%;border-bottom:1px solid var(--color-line)}
+.blood-options p {color:var(--color-muted);font-size:12px;line-height:1.5}
+.blood-term {flex:1;min-height:0;background:#131426;padding:10px 6px 8px 14px;user-select:text;cursor:text;overflow:hidden}
+.blood-term>.xterm {height:100%}
+.blood-term .xterm textarea {outline:none}
+.blood-term .xterm .xterm-screen {margin:0}
+.blood-options label {display:flex;align-items:center;gap:9px}
+.blood .ds-alert {max-height:100px;overflow:auto;white-space:pre-line}
+
+.blood-exchange span {font-size:12px;overflow-wrap:anywhere}
+.blood-exchange code {color:var(--ds-tint)}
+@container(max-width:465px) {
+  .blood .blood-wide {display:none}
+  .blood-term {padding-left:6px}
+  .blood .ds-foot {font-size:11px;gap:6px}
+  .blood .ds-bar {padding-inline:8px}
+}

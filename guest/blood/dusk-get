@@ -1,0 +1,12 @@
+#!/bin/sh
+# Only the single file offered to this VM in the desktop's Exchange panel.
+set -eu
+target=${1:-$(wget -qO - http://dusk.internal/name)}
+[ -n "$target" ] || { echo "Offer a file in Exchange first." >&2; exit 1; }
+[ ! -e "$target" ] && [ ! -L "$target" ] || { echo "That file already exists. Use dusk-get NEW_NAME." >&2; exit 1; }
+umask 077
+tmp=$(mktemp "$(dirname -- "$target")/.dusk-get-XXXXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+wget -qO "$tmp" http://dusk.internal/file || { echo "Could not read the file. Check Exchange." >&2; exit 1; }
+ln -T -- "$tmp" "$target"
+printf 'Saved %s\n' "$target"

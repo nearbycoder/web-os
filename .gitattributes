@@ -1,0 +1,10 @@
+* text=auto
+*.sh text eol=lf
+guest/*/* text eol=lf
+vendor/** linguist-vendored
+public/notices/** linguist-vendored
+*.woff2 binary
+*.png binary
+*.webp binary
+*.wasm binary
+*.gz binary

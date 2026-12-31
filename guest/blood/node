@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+tool=${0##*/}
+case "$tool" in node|npm|npx) ;; *) exit 127 ;; esac
+if [ ! -x "/usr/bin/$tool" ]; then
+  echo "Dusk · Installing Node.js and npm from Alpine…" >&2
+  apk add nodejs npm >&2
+fi
+exec "/usr/bin/$tool" "$@"

@@ -1,0 +1,203 @@
+/* All custom shell rules are scoped so the upstream desktops can coexist. */
+:root[data-desktop="dusk"] {
+  --tb-h:36px; --tb-pad:8px; --tb-gap:1px;
+  --dock-h:96px; --dock-tile:53px; --wm-title:41px;
+  --wm-border:#ffffff29; --wm-border-focus:#ffdfef59;
+  --wm-shadow:0 10px 30px #0c0b214d;
+  --wm-shadow-focus:0 21px 70px #08051763, 0 4px 16px #06061652,0 0 0 1px #0f0b2640;
+  --glass-bg:rgba(30,26,53,.76); --glass-border:rgba(244,225,255,.24);
+  --glass-shadow:inset 0 1px 0 #ffffff14,0 10px 40px #0a0a2459,0 2px 10px #0d0a2247;
+  --glass-sheen:linear-gradient(160deg,#f7e2ff14,#cfc6f609 55%,#bbbafa0a);
+  --glass-blur:blur(26px) saturate(145%);
+  --tb-solid:#19192f; --wm-title-bg:#242239; --wm-title-bg-focus:#29273f;
+  --wm-title-line:#ffffff12;
+}
+:root[data-desktop="dusk"][data-theme="dark"] {
+  --color-bg:#18192a; --color-surface:#202036; --color-hover:#31314b; --color-line:#34354a;
+  --color-line-strong:#474661; --color-fg:#f3f2ff; --color-muted:#bfbed6; --color-faint:#9a9ab5;
+  --color-ok:#83dfb0; --color-warn:#ffd48b; --color-err:#ff899a; --color-accent:#b6a1ff;
+  --color-off:#9997aa; --popover-bg:rgba(29,29,49,.95); --hud-bg:#1e1e32eb;
+}
+:root[data-desktop="dusk"] #topbar {
+  background:#111328c7; border-bottom:1px solid #ffffff1c;
+  backdrop-filter:blur(22px) saturate(145%); color:#f9f6ff;
+  padding-inline:max(10px,var(--sl)) max(10px,var(--sr)); text-shadow:0 1px 2px #0004;
+  gap:4px; font-weight:490; font-size:13px; letter-spacing:.005em;
+}
+:root[data-desktop="dusk"] #topbar .tb-right::before { display:none }
+:root[data-desktop="dusk"] #topbar .tb-btn {color:inherit; border-radius:6px; height:calc(var(--tb-h) - 8px);cursor:default}
+:root[data-desktop="dusk"] #topbar .tb-right button {padding-inline:7px}
+:root[data-desktop="dusk"] #tb-clock {font-variant-numeric:tabular-nums;gap:9px;font-weight:550}
+.dusk-menu-home img {object-fit:contain;border-radius:6px;image-rendering:pixelated}
+.dusk-menu-home strong {font-size:14px;letter-spacing:-.015em;font-weight:680}
+.dusk-menu-home {gap:7px;padding-left:3px}
+.dusk-menu-active {max-width:145px;overflow:hidden;text-overflow:ellipsis;font-weight:640}
+.dusk-menu-home::after {content:"";height:14px;width:1px;margin:0 1px 0 7px;background:#ffffff36}
+[id^="dusk-dropdown-"] svg {width:16px;height:16px}
+.dusk-calendar {padding:9px;font-size:13px}
+.dusk-calendar header {display:flex;align-items:center;justify-content:space-between;font-weight:650;margin-bottom:9px}
+.dusk-calendar button {padding:5px;border-radius:6px}
+.dusk-calendar button:hover {background:#aaa3cf22}
+.dusk-calendar>div {display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.dusk-calendar :is(b,span) {display:grid;place-items:center;aspect-ratio:1;font-variant-numeric:tabular-nums}
+.dusk-calendar b {color:var(--color-faint);font-size:11px}
+.dusk-calendar [aria-current] {background:#c6abff;color:#231d3b;border-radius:50%;font-weight:bold}
+
+:root[data-desktop="dusk"] .desk-widget {display:none}
+#dusk-shortcuts {
+  position:absolute;top:19px;left:15px;bottom:0;display:flex;flex-flow:column wrap;gap:11px 0;
+  align-content:flex-start;user-select:none;pointer-events:none;
+}
+#dusk-shortcuts button {
+  pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:5px;width:108px;height:87px;flex-shrink:0;
+  border:1px solid transparent;border-radius:9px;color:white;
+  font-size:13px;text-align:center;font-weight:540;line-height:18px;white-space:nowrap;
+  text-shadow:0 1px 3px #06071a,0 1px 7px #06071af2,0 0 1px #050512;
+  transition:background .14s,border-color .14s;
+}
+#dusk-shortcuts button:hover {background:#ffffff13;border-color:#ffffff1f}
+#dusk-shortcuts button:active,#dusk-shortcuts button:focus-visible {background:#c0c0fa3d;border-color:#ccc7ff7a}
+.dusk-pixel {display:block;flex:none;filter:drop-shadow(0 2px 1px #08081b38) drop-shadow(0 4px 5px #08081b1f)}
+#dusk-shortcuts .dusk-pixel {width:50px;height:50px}
+
+:root[data-desktop="dusk"] #app:not(.compact) .dock-pill {border-radius:22px;padding:9px 13px 4px;gap:9px}
+:root[data-desktop="dusk"] #app:not(.compact) .dock-apps {gap:9px}
+:root[data-desktop="dusk"] #app:not(.compact) #dock-launcher {margin-right:13px}
+:root[data-desktop="dusk"] #app:not(.compact) #dock-launcher::after {
+  content:"";position:absolute;top:7px;right:-11px;width:1px;height:calc(var(--dock-tile) - 14px);background:#ffffff36;
+}
+:root[data-desktop="dusk"] .dock-face:has(.dusk-pixel) {
+  box-shadow:none;border-color:transparent;background:none;transition:filter .18s,transform .14s
+}
+:root[data-desktop="dusk"] .dock-face .dusk-pixel {width:100%;height:100%;max-width:var(--dock-tile);max-height:var(--dock-tile);filter:drop-shadow(0 2px 2px #1410276b)}
+:root[data-desktop="dusk"] .dock-face:has(.dusk-pixel) .dock-disc {background:none!important;width:100%;height:100%}
+:root[data-desktop="dusk"] .dock-tile:hover .dock-face {filter:brightness(1.12)}
+:root[data-desktop="dusk"] .dock-dot {width:5px;height:5px;background:#fff5df;box-shadow:0 0 5px #ffd1a55c;bottom:0}
+:root[data-desktop="dusk"] .dock-dot[data-dot="dim"] {background:#b6b3d9}
+:root[data-desktop="dusk"] .wm-win:not([data-max]):not([data-frame="none"]) {border-radius:14px}
+:root[data-desktop="dusk"] .wm-win:not([data-max]):not([data-frame="none"]) .wm-body:not([data-app="wayland"]) {border-radius:0 0 13px 13px}
+.dusk-title {
+  display:grid;grid-template-columns:1fr minmax(0,auto) 1fr;align-items:center;
+  flex:none;user-select:none;-webkit-user-select:none;touch-action:none;position:relative;
+  padding-inline:15px 11px;border-radius:13px 13px 0 0;
+}
+:root[data-desktop="dusk"] .wm-win .dusk-title {color:#f3f2ff}
+.dusk-caption {display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;letter-spacing:.01em;font-weight:580;overflow:hidden;max-width:min(49vw,410px);margin:auto}
+.dusk-caption>span {text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.dusk-caption svg {color:#b7b8d6}
+.dusk-lights {display:flex;align-items:center;justify-self:start;gap:8px}
+.dusk-lights button {padding:0;width:12px;height:12px;border-radius:100%;background:#ff706d;box-shadow:inset 0 -1px 1px #46163626,inset 0 1px 1px #fff3;display:grid;place-items:center}
+.dusk-lights button:nth-child(2) {background:#ffca61}
+.dusk-lights button:nth-child(3) {background:#68d991}
+.dusk-lights button:disabled {background:#767289}
+.dusk-lights svg {width:9px;height:9px;color:#21182e;stroke-width:3;opacity:0}
+.dusk-lights:hover svg,.dusk-lights button:focus-visible svg {opacity:.8}
+.dusk-newtab {display:grid;justify-self:end;place-items:center;border-radius:6px;width:27px;height:27px;color:#cfcee2}
+.dusk-newtab:hover {background:#ffffff18;color:white}
+.dusk-tabs:not([hidden]) {display:flex;align-items:center;height:32px;background:var(--color-surface);border-bottom:1px solid var(--color-line);padding-inline:10px}
+.dusk-tabs:not([hidden]) .tabs {flex:1}
+:root[data-desktop="dusk"] #app:not(.compact) .wm-body[data-app="terminal"] {padding:12px 10px 10px 22px}
+:root[data-desktop="dusk"][data-term-theme="dark"] #workspace .wterm {
+  --term-fg:#ebeaff;--term-bg:#111324;--term-cursor:#ffd2ac;--term-selection-bg:#b9a5ff50;
+  --term-color-1:#ff808a;--term-color-2:#82efb2;--term-color-3:#ffd380;--term-color-4:#94baff;
+  --term-color-5:#c2a0fa;--term-color-6:#7de4db;--term-color-8:#9997b2;
+}
+:root[data-desktop="dusk"][data-term-theme="dark"] #app .wm-body[data-app="terminal"] {background:#111324}
+:root[data-desktop="dusk"][data-term-theme="dark"]:not([data-term-glass="off"]) #app:not(.compact) .wm-win:not([data-max])>.wm-body[data-app="terminal"] {
+  background:rgba(15,16,36,.885);backdrop-filter:blur(24px) saturate(104%);
+}
+:root[data-desktop="dusk"][data-term-theme="dark"] #app:not(.compact) .wm-win:not([data-max]) .term-block {--term-bg:transparent}
+:root[data-desktop="dusk"] #app.compact {--dock-h:55px;--dock-tile:38px}
+:root[data-desktop="dusk"] #app.compact .dusk-title {background:#26253c;border-radius:0;height:34px}
+:root[data-desktop="dusk"] #app.compact .dusk-lights button {width:26px;height:26px;background:#ffffff0d}
+:root[data-desktop="dusk"] #app.compact .dusk-lights svg {opacity:1;color:white;stroke-width:2;width:15px;height:15px}
+@media(max-width:1080px) {
+  :root[data-desktop="dusk"] {--dock-tile:47px;--dock-h:83px}
+  #dusk-shortcuts {left:5px}
+  #dusk-shortcuts button {width:94px;font-size:12px}
+}
+@media(max-width:930px) {
+  .dusk-menu-active {max-width:106px}
+  .dusk-menu-help,.dusk-menu-view {display:none!important}
+}
+@media(max-width:825px) {
+  #dusk-shortcuts {display:none}
+  .dusk-menu-file,.dusk-date,#dusk-find {display:none!important}
+  .dusk-menu-active {max-width:85px}
+}
+@media(max-width:665px),(max-height:492px) {
+  .dusk-menu-window,.dusk-menu-active,#tb-media,#tb-net,.dusk-menu-home::after {display:none!important}
+  :root[data-desktop="dusk"] #topbar {font-size:12px;padding-inline:max(4px,var(--sl)) max(4px,var(--sr))}
+  :root[data-desktop="dusk"] #topbar .tb-right button {padding-inline:6px}
+  :root[data-desktop="dusk"] #tb-boot {max-width:min(16vw,72px)}
+  :root[data-desktop="dusk"] #app.compact .dock-pill {padding-top:6px}
+}
+@media(max-width:350px) {
+  .dusk-menu-home strong {display:none}
+}
+@media (pointer:coarse) {
+  .dusk-lights button {width:16px;height:16px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .dusk-pixel,.dusk-title,#dusk-shortcuts button {transition:none}
+}
+
+:root[data-desktop="dusk"] #dusk-full {cursor:pointer}
+@media(max-width:435px) {
+  :root[data-desktop="dusk"] #tb-tailnet {display:none}
+}
+@media(max-width:375px) {
+  :root[data-desktop="dusk"] #tb-boot {max-width:49px}
+}
+@media(max-height:640px) {
+  #dusk-shortcuts {top:9px;gap:1px}
+  #dusk-shortcuts button {height:76px}
+  #dusk-shortcuts .dusk-pixel {width:44px;height:44px}
+}
+@media(pointer:coarse) {
+  :root[data-desktop="dusk"] {--tb-h:42px}
+  :root[data-desktop="dusk"] #topbar .tb-right button {min-width:35px;height:36px}
+}
+
+/* An app grid on phones, including when the device is rotated. */
+:root[data-desktop="dusk"] #app.compact #dusk-shortcuts {
+  display:grid;inset:0 0 var(--dock-h);grid-template-columns:repeat(3,minmax(0,1fr));
+  align-content:start;gap:15px 0;pointer-events:auto;overflow-y:auto;overscroll-behavior:contain;
+  padding:clamp(18px,5dvh,52px) max(8px,calc(50% - 235px)) 20px;
+}
+:root[data-desktop="dusk"] #app.compact #dusk-shortcuts[inert] {visibility:hidden;pointer-events:none}
+#app.compact #dusk-shortcuts button {
+  height:88px;gap:6px;justify-content:start;padding:3px 1px;width:100%;min-width:0;
+  font-size:clamp(11.5px,3vw,14px);font-weight:580;white-space:normal;line-height:16px;
+  text-shadow:0 1px 2px #131330,0 1px 4px #0c0a26,0 1px 10px #0e0d2d;
+}
+#app.compact #dusk-shortcuts button span {text-wrap:balance}
+#app.compact #dusk-shortcuts .dusk-pixel {width:54px;height:54px}
+.dusk-home-clock {color:white;grid-column:1/-1;display:grid;justify-items:center;gap:3px;
+  padding:0 4px clamp(15px,5dvh,42px);text-shadow:0 2px 10px #100f3755,0 1px 5px #160c345e}
+.dusk-home-clock strong {font-size:clamp(56px,17vw,80px);line-height:1.1;font-weight:600;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.dusk-home-clock span {font-size:15px;font-weight:520}
+:root[data-desktop="dusk"] #app.compact #topbar .tb-right .tb-btn::after {inset:-2px 0}
+:root[data-desktop="dusk"] #app.compact:has(#dusk-shortcuts:not([inert])) #topbar {background:#111328a8}
+@media(max-height:700px) {
+  :root[data-desktop="dusk"] #app.compact #dusk-shortcuts {gap:7px 0;padding-top:17px}
+  .dusk-home-clock {padding:0 4px 12px}
+  .dusk-home-clock strong {font-size:46px}
+}
+@media(min-width:610px),(max-height:515px) {
+  :root[data-desktop="dusk"] #app.compact #dusk-shortcuts {
+    grid-template-columns:repeat(4,minmax(0,1fr));padding-inline:max(5px,calc(50% - 314px));gap:12px 0;
+  }
+}
+@media(max-height:515px) {
+  .dusk-home-clock {display:none}
+  :root[data-desktop="dusk"] #app.compact #dusk-shortcuts {gap:3px 0;padding-top:10px}
+  #app.compact #dusk-shortcuts button {height:76px}
+  #app.compact #dusk-shortcuts .dusk-pixel {width:44px;height:44px}
+}
+@media(max-width:340px) {
+  :root[data-desktop="dusk"] #app.compact #dusk-shortcuts button {height:85px}
+  #app.compact #dusk-shortcuts .dusk-pixel {width:47px;height:47px}
+}
+.dusk-home-clock small {font-size:.29em;letter-spacing:0;margin-left:6px}

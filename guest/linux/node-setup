@@ -1,0 +1,26 @@
+set -eu
+base="$HOME/.local/share/dusk"
+bin="$HOME/.local/bin"
+mkdir -p "$base" "$bin"
+tmp=$(mktemp "$base/.node-launch.XXXXXXXX")
+trap 'rm -f "$tmp"' EXIT
+cat > "$tmp"
+chmod 755 "$tmp"
+mv -fT "$tmp" "$base/node-launch"
+for cmd in node npm npx; do
+  if [ ! -e "$bin/$cmd" ] && [ ! -L "$bin/$cmd" ]; then
+    ln -s "$base/node-launch" "$bin/$cmd"
+  fi
+done
+# A named browser-only HTTP endpoint. Its upstream is always HTTPS.
+{
+  echo "prefix=$HOME/.local"
+  echo "update-notifier=false"
+  echo "fund=false"
+  if [ "$1" = direct ]; then
+    echo "registry=http://npm.dusk.internal/"
+    echo "audit=false"
+    echo "omit-lockfile-registry-resolved=true"
+  fi
+} > "$tmp"
+mv -fT "$tmp" "$base/npmrc"

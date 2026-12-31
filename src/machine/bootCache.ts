@@ -1,0 +1,118 @@
+// Keep exactly one complete version available. Staging an update is independent
+// of the active cache, so a failed transfer never replaces the working copy.
+const workerPath="/dusk-worker.js"
+const pointer="/boot-files.json"
+const stateName="dusk-boot-state-v1"
+const prefix="dusk-boot-files-"
+type OfflineCopy={name:string;date:number;size:number;version:string}
+type FileInfo={url:string;size:number;hash:string}
+export type Progress={bytes:number;total:number}
+
+export async function registerBootWorker() {
+  const sw=navigator.serviceWorker
+  if(!isSecureContext||!sw) throw Error("Offline boot needs HTTPS or localhost and service workers.")
+  const old=await sw.getRegistration("/")
+  if(old?.active&&new URL(old.active.scriptURL).pathname!==workerPath&&
+     new URL(old.active.scriptURL).pathname!=="/vm-sw.js")
+    throw Error("A different app controls this origin. Use a dedicated site for Dusk.")
+  const r=await sw.register(workerPath,{scope:"/",updateViaCache:"none"})
+  if(r.active?.state==="activated")return
+  const w=r.installing||r.waiting||r.active
+  if(!w)throw Error("Could not install the desktop worker.")
+  await new Promise<void>((resolve,reject)=>{
+    const timer=setTimeout(()=>done("The desktop worker timed out."),8500)
+    function done(error?:string) {
+      clearTimeout(timer)
+      w!.removeEventListener("statechange",change)
+      if(error)reject(Error(error))
+      else resolve()
+    }
+    function change(){
+      if(w!.state==="activated")done()
+      else if(w!.state==="redundant")done("Desktop worker failed to activate.")
+    }
+    w.addEventListener("statechange",change)
+    change()
+  })
+}
+
+export async function isolatePage() {
+  if(crossOriginIsolated||!isSecureContext||window!==top||!navigator.serviceWorker)return
+  try{
+    // One retry at most. If the browser forbids isolation, the main machine
+    // can still use a single core without SharedArrayBuffer.
+    if(sessionStorage.getItem("dusk.isolation"))return
+    if(navigator.serviceWorker.controller?.scriptURL===location.origin+workerPath)return
+    sessionStorage.setItem("dusk.isolation","attempted")
+    await registerBootWorker()
+    location.reload()
+    await new Promise<never>(()=>{})
+  }catch(e){console.warn("Could not enable shared memory",e)}
+}
+
+export async function offlineCopy():Promise<OfflineCopy|null> {
+  if(!globalThis.caches)return null
+  const res=await caches.match(pointer,{cacheName:stateName})
+  return res?await res.json():null
+}
+
+function exclusive<T>(job:()=>Promise<T>) {
+  if(!navigator.locks)return job()
+  return navigator.locks.request("dusk-offline-boot",{ifAvailable:true},lock=>{
+    if(!lock)throw Error("Another tab is updating the offline copy.")
+    return job()
+  })
+}
+async function clean(keep="") {
+  const names=await caches.keys()
+  await Promise.all(names.filter(n=>n.startsWith(prefix)&&n!==keep).map(n=>caches.delete(n)))
+}
+export function removeCopy() {
+  return exclusive(async()=>{
+    await caches.delete(stateName)
+    await clean()
+  })
+}
+export function installCopy(progress:(n:Progress)=>void, signal:AbortSignal) {
+  return exclusive(async()=>{
+    if(import.meta.env.DEV)throw Error("Offline copies are available in production builds.")
+    await registerBootWorker()
+    const info=await fetch(pointer,{cache:"no-store",signal,redirect:"error"})
+    if(!info.ok)throw Error("The host is missing the offline manifest.")
+    const {files,version}:{files:FileInfo[];version:string}=await info.json()
+    if(!Array.isArray(files)||!files.some(f=>f.url==="/index.html")||!files.every(f=>
+      /^\/(?:assets\/|os\/|images\/|notices\/|index\.html$|manifest\.webmanifest$|vm-ws\.js$|licenses\.md$)/.test(f.url)&&
+      !f.url.includes("..")&&new URL(f.url,location.href).origin===location.origin&&f.size>0&&/^[0-9a-f]{64}$/i.test(f.hash)
+    ))throw Error("Invalid offline manifest.")
+    const total=files.reduce((n,f)=>n+f.size,0)
+    const name=prefix+crypto.randomUUID()
+    await clean((await offlineCopy())?.name)
+    const cache=await caches.open(name)
+    try {
+      let bytes=0
+      progress({bytes,total})
+      for(const f of files) {
+        signal.throwIfAborted()
+        const res=await fetch(f.url+"?dusk-download=1",{cache:"no-cache",signal,redirect:"error"})
+        if(!res.ok)throw Error("Could not download "+f.url)
+        const data=await res.arrayBuffer()
+        const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),n=>n.toString(16).padStart(2,"0")).join("")
+        if(data.byteLength!==f.size||hash!==f.hash) throw Error("Verification failed for "+f.url+". Check that the host serves unmodified files.")
+        const headers=new Headers(res.headers)
+        headers.delete("content-encoding")
+        headers.delete("vary")
+        headers.set("content-length",String(data.byteLength))
+        await cache.put(f.url,new Response(data,{headers}))
+        progress({bytes:bytes+=data.byteLength,total})
+      }
+      signal.throwIfAborted()
+      const copy:OfflineCopy={name,date:Date.now(),size:total,version}
+      await (await caches.open(stateName)).put(pointer,Response.json(copy))
+      await clean(name).catch(()=>{})
+      return copy
+    }catch(e) {
+      await caches.delete(name).catch(()=>{})
+      throw e
+    }
+  })
+}

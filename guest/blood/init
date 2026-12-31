@@ -1,0 +1,33 @@
+#!/bin/sh
+# PID 1 inside the x86 microVM. Package signatures are checked by Alpine apk.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root TERM=xterm-256color
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sysfs /sys 2>/dev/null
+mount -t devtmpfs dev /dev 2>/dev/null
+mkdir -p /dev/pts /dev/shm /tmp /run
+mount -t devpts devpts /dev/pts 2>/dev/null
+mount -t tmpfs tmpfs /dev/shm 2>/dev/null
+mount -t tmpfs tmpfs /tmp 2>/dev/null
+chmod 1777 /tmp /dev/shm
+hostname blood
+ip link set lo up
+if ip link set eth0 up 2>/dev/null; then
+  ip addr add 10.0.2.15/24 dev eth0
+  ip route add default via 10.0.2.2
+fi
+export NPM_CONFIG_GLOBALCONFIG=/etc/dusk-npmrc
+cd /root
+printf '\033[1;38;2;255;143;114mBloody Kernel\033[0m   %s   %s\n' "$(uname -r)" "$(uname -m)"
+printf 'Alpine %s   /dev/vda   ext4\n\n' "$(cat /etc/alpine-release)"
+export PS1='\[\033[1;35m\]root@blood\[\033[0m\] \w # '
+stty cols "${dusk_cols:-80}" rows "${dusk_rows:-24}" 2>/dev/null
+printf '\033]777;dusk-ready\007'
+if [ -c /dev/ttyS0 ]; then
+  setsid -c /bin/sh -i </dev/ttyS0 >/dev/ttyS0 2>&1
+else
+  /bin/sh -i
+fi
+sync
+printf '\nDisk synced. Powering off.\n'
+printf '\033]777;dusk-stop\007'
+exit 0
