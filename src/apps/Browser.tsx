@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from "react"
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, Copy, ExternalLink, Flame, Globe, House, Package, RefreshCw, Search, SquareTerminal, Star, X } from "lucide-react"
 import { useWindowData } from "../session/content"
 import type { BrowserView } from "../session/model"
+import { useRoute, routeLabel } from "../connect/route"
 import { APPS } from "@uk/apps/index.ts"
 import { launch, unavailable } from "@uk/launcher.ts"
 import { openPreview } from "@uk/preview.ts"
 import { store } from "@uk/prefs.ts"
 import { KW } from "@uk/kw.ts"
-import { useStore } from "@uk/store.ts"
 import { openSection } from "@uk/sysapps.ts"
 import { address, engines, pageLabel, search, type Engine, type Page, type Result } from "../machine/navigation.ts"
 import { Pixel } from "../desktop/Pixel"
@@ -94,7 +94,8 @@ function Browser({restore}:{restore?:BrowserView}) {
   const [error,setError]=useState("")
   const [revision,reload]=useState(0)
   const locationField=useRef<HTMLInputElement>(null)
-  const network=useStore(s=>s.tailscale.exitNode?.usable)||!!KW.config.wisp?.length
+  const net=useRoute()
+  const network=net.mode!=="browser"||!!KW.config.wisp?.length
   const [running,setRunning]=useState(false)
   const canEmbed="credentialless" in HTMLIFrameElement.prototype
   const active=page.kind==="site"?page.url:null
@@ -200,7 +201,7 @@ function Browser({restore}:{restore?:BrowserView}) {
         </section>}
       </>}
     </div>}
-    <footer className="ds-bar ds-foot"><span>{network?"Linux network configured":"Device browser · public packages"}</span><div className="ds-space"/>
+    <footer className="ds-bar ds-foot"><span>{network?routeLabel(net):"Device browser · public packages"}</span><div className="ds-space"/>
       <button type="button" onClick={()=>openSection("network")}>Network settings</button>
     </footer>
   </div>

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ArrowUpRight, Box, Check, Download, FilePlus2, Folder, HardDrive, Network,
   Palette, Pencil, Pin, PinOff, RotateCcw, Settings2, SquareTerminal } from "lucide-react"
 import { APPS } from "@uk/apps/index.ts"
@@ -53,6 +53,11 @@ function extras(id:string,running:boolean):MenuEntry[]{
 export function Shortcut({id,label,open,running}:Props){
   const key="shortcut-"+id
   const [custom,setCustom]=useState(()=>store(key)||"")
+  useEffect(()=>{
+    const updated=()=>setCustom(store(key)||"")
+    window.addEventListener("dusk-shortcut-sync",updated)
+    return ()=>window.removeEventListener("dusk-shortcut-sync",updated)
+  },[key])
   const name=custom||label
   const [editing,setEditing]=useState(false)
   const [at,setAt]=useState<DOMRect|null>(null)

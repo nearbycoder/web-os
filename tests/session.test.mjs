@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { parseWorkspace, portable } from "../src/session/model.ts"
+import { hasDrafts, parseWorkspace, portable, syncPayload } from "../src/session/model.ts"
 
 const frame={x:9,y:28,w:440,h:525,min:false,max:true,snap:null}
 const saved=(windows)=>({guest:"debian",updated:123,version:1,windows:windows.map(([app,data])=>({app,frame,data}))})
@@ -43,4 +43,17 @@ test("tailnet sessions leave out private paths, URL history, commands and origin
   assert.equal(sync.windows.at(-1).data.running,false)
   assert.doesNotMatch(JSON.stringify(portable(parsed,false)),/draft notes/)
   assert.equal(parsed.windows[1].data.document.path,doc.path)
+})
+
+test("unchanged desktops compare equally after a round trip and private drafts stay local",()=>{
+  const live={version:1,guest:"debian",windows:[
+    {app:"terminal",data:{tabs:2,tab:1,console:true},frame},
+    {app:"editor",data:{document:{wrap:true,path:"",folder:"/home/user/.config",draft:"private",cursor:12}},frame},
+  ],pins:["files"],names:{},updated:7}
+  const payload=syncPayload(live,true)
+  assert.equal(JSON.stringify(payload),JSON.stringify(syncPayload(parseWorkspace(live,"debian"),true)))
+  assert.equal(JSON.stringify(payload),JSON.stringify(syncPayload(JSON.parse(JSON.stringify(payload)) ,true)))
+  assert.ok(hasDrafts(live))
+  assert.ok(!hasDrafts(payload))
+  assert.doesNotMatch(JSON.stringify(payload),/private|\.config/)
 })

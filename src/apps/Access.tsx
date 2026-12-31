@@ -5,6 +5,8 @@ import { KW } from "@uk/kw.ts"
 import { wm } from "@uk/wm.ts"
 import { openTailscaleSettings } from "@uk/components/TailscalePanel.tsx"
 import { exitCandidate, exitShort, exitValue, forgetDevice, openLogin, setExitNode, signInTailscale, tailscaleLine, tailscaleWord } from "@uk/tailscale.ts"
+import { ConnectPanel } from "../connect/ConnectPanel"
+import { useRoute, routeLabel } from "../connect/route"
 import { distro, runPackages } from "../machine/software"
 import { shell } from "../machine/linux"
 import { publicKey, readService, sshStart, sshStatus, sshStop, tailnetAddress } from "../machine/remote"
@@ -41,6 +43,7 @@ function Access({guard}:{guard:Guard}) {
   const [log,setLog]=useState("")
   const ip=v.state==="running"?v.addresses.find(tailnetAddress):undefined
   const available=running&&!!KW.config.distro&&!KW.config.root
+  const net=useRoute()
   const exit=v.exitNode?.selected||""
   const choice=exitCandidate(v,exit)
   const busy=!!work
@@ -96,9 +99,9 @@ function Access({guard}:{guard:Guard}) {
         </div>
         {!KW.config.net&&<small>Enable networking in Settings before signing in.</small>}
         {ip&&<>
-          <label htmlFor="dusk-ts-exit">Linux internet route</label>
+          <label htmlFor="dusk-ts-exit">Tailscale exit node</label>
           <select className="ds-input" id="dusk-ts-exit" value={choice?exitValue(choice):exit} onChange={e=>setExitNode(e.target.value)}>
-            <option value="">{KW.config.wisp?.length?"Configured proxy":"Browser package mirrors"}</option>
+            <option value="">{exit?"Use default route":routeLabel(net)}</option>
             {exit&&!choice&&<option value={exit}>{exit} · unavailable</option>}
             {v.exitNodes.map(n=><option key={n.id} value={exitValue(n)} disabled={n.online===false}>{exitShort(n)} · Tailscale exit node{n.online===false?" (offline)":""}</option>)}
           </select>
@@ -106,6 +109,7 @@ function Access({guard}:{guard:Guard}) {
             v.exitNodes.length?"Select a trusted exit node to route Linux apps and packages through your tailnet.":"No exit nodes advertised. Private services use your tailnet. Package downloads still use the selected route."}</small>
         </>}
       </section>
+      <ConnectPanel/>
       <section>
         <header><Terminal/>SSH &amp; file transfer<span className="ds-space"/><span className="access-state" data-live={!!service&&available&&service.ip===ip}>{service?"Started":"Off"}</span></header>
         {!available?<p>Start the standard Debian or Alpine machine for SSH.</p>:service?<>

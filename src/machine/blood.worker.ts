@@ -2,7 +2,7 @@
 // are nested workers. Only display bytes and input events cross to the page.
 import { RingConsumer, RingProducer, waitReadable, settleWaits } from "@webpodjs/abi"
 import { NetStack } from "../../vendor/unkernel/js/core/net.ts"
-import { fetchRoutes } from "../../vendor/unkernel/js/core/net-fetch.ts"
+import { routedBackend, type RouteSpec } from "../connect/backend.ts"
 import { wispBackend } from "../../vendor/unkernel/js/core/net-wisp.ts"
 import { exchange } from "./exchange.ts"
 import { openDisk } from "./x86disk.ts"
@@ -17,7 +17,7 @@ type Module = {
   ENV: Record<string,string>
   checkMailbox?: () => void
 }
-type Config = {type:"boot"; network:boolean; cols:number; rows:number; servers: string[]; ephemeral:boolean; memory?:number; capacity?:number}
+type Config = {type:"boot"; bridge?:RouteSpec; network:boolean; cols:number; rows:number; servers: string[]; ephemeral:boolean; memory?:number; capacity?:number}
 const files=exchange(file=>self.postMessage({type:"received",file}))
 const send = (type: string, text = "") => self.postMessage({type,text})
 const status = (text: string) => send("status",text)
@@ -112,8 +112,8 @@ async function boot(cfg:Config) {
   ]
   if (cfg.network) {
     net = new NetStack({
-      backend: files.wrap(fetchRoutes(cfg.servers.length ? wispBackend(cfg.servers) : undefined,
-        { "dl-cdn.alpinelinux.org":"https://mirror.tux.si","npm.dusk.internal":"https://registry.npmjs.org","dusk.internal":files.get })),
+      backend: files.wrap(routedBackend(wispBackend(cfg.servers),
+        { "dl-cdn.alpinelinux.org":"https://mirror.tux.si","npm.dusk.internal":"https://registry.npmjs.org","dusk.internal":files.get },cfg.bridge)),
     })
     args.push("-netdev","webpod,id=nic,channel=net,ring-size=1048576",
       "-device","virtio-net-device,netdev=nic,mac=52:54:00:12:34:56,host_mtu=1500")

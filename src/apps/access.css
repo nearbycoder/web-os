@@ -25,3 +25,19 @@
 
 .access-app select.ds-input {max-width:100%;width:100%}
 .access-app select option {background-color:var(--ds-base)}
+
+#dusk-connect-status {display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--ds-soft);font-size:12px}
+#dusk-connect-status b {color:var(--ds-tint);font-weight:570}
+#dusk-connect-status svg {color:var(--color-ok)}
+.connect-panel label {font-size:12px;color:var(--ds-soft)}
+.connect-include {display:flex;align-items:center;gap:8px}
+.connect-include input {accent-color:var(--ds-tint)}
+.dusk-sync-note {background:var(--ds-selected);border-radius:10px;padding:10px 13px;line-height:1.6;width:100%;font-size:12px}
+.dusk-sync-note[data-phase="offline"],.dusk-sync-note[data-phase="conflict"] {background:#df964925}
+.dusk-sync-note .ds-row {margin-top:8px}
+.connect-downloads {width:100%;font-size:12px;color:var(--ds-soft)}
+.connect-downloads summary {cursor:pointer;color:var(--ds-tint);padding-block:4px}
+.connect-downloads .ds-row {margin-block:9px}
+.connect-downloads select.ds-input {width:auto}
+.connect-downloads small a {color:var(--ds-tint)}
+.connect-downloads small a svg {display:inline;width:12px;height:12px}

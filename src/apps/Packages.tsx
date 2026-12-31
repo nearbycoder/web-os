@@ -4,6 +4,7 @@ import {
   LoaderCircle, PackageOpen, Pin, PinOff, Play, RefreshCw, Search, Sparkles, SquareTerminal, Trash2, X,
 } from "lucide-react"
 import { useWindowData } from "../session/content"
+import { useRoute, routeLabel } from "../connect/route"
 import { APPS, GROUPS } from "@uk/apps/index.ts"
 import { isPageApp, type App, type TerminalApp } from "@uk/apps/types.ts"
 import { KW } from "@uk/kw.ts"
@@ -86,7 +87,7 @@ function Packages({guard,initial,search:initialQuery}:{guard:Guard;initial?:stri
   const pane=useRef<HTMLDivElement>(null)
   const versions=useRef(0)
   const disk=useStore(s=>s.disk)
-  const exitNode=useStore(s=>s.tailscale.exitNode?.usable)
+  const net=useRoute()
   const state=useStore(s=>s.state)
   const installs=useInstalls()
   const active=Object.keys(installs).sort().join(",")
@@ -268,7 +269,7 @@ function Packages({guard,initial,search:initialQuery}:{guard:Guard;initial?:stri
         <footer className="ds-bar ds-foot">
           <HardDrive/><span>{disk?formatBytes(disk.size)+(disk.saved?" · saved locally":" · temporary"):"Temporary"}</span>
           <span className="ds-space"/>
-          <button onClick={()=>openSection("network")}>{!KW.config.net?"Network off":exitNode?"Tailscale exit node":KW.config.wisp?.length?"Wisp proxy":"Package mirrors"}</button>
+          <button onClick={()=>openSection("network")}>{routeLabel(net)}</button>
         </footer>
       </div>
     </div>

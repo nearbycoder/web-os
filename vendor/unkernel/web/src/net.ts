@@ -3,7 +3,9 @@
 // The page's guest network: the SDK's NetStack over Wisp servers, with the
 // plain-HTTP hosts of the route table (config.ts DEFAULT_ROUTES) answered by
 // fetch() (the SDK's fetchRoutes()).
-import { NetStack, fetchRoutes, wispBackend, type NetSpec, type TailscaleSpec } from "./sdk.ts";
+import { routedBackend } from "@dusk/connect/backend.ts";
+import { bridge } from "@dusk/connect/route.ts";
+import { NetStack, wispBackend, type NetSpec, type TailscaleSpec } from "./sdk.ts";
 
 /** The project's Wisp server. It accepts only the page's origins (unkernel.dev, and localhost for the dev server). */
 const PROJECT_WISP_SERVERS = [] as string[];
@@ -35,7 +37,7 @@ type Routes = Record<string, string> | null;
 export function browserNet(opts: { enabled: boolean; servers: string[] | null; routes: Routes; log?: (m: string) => void }): NetStack | undefined {
 	if (!opts.enabled) return undefined;
 	const wisp = wispBackend(opts.servers ?? [...DEFAULT_WISP_SERVERS], { log: opts.log });
-	const backend = opts.routes && Object.keys(opts.routes).length ? fetchRoutes(wisp, opts.routes, { log: opts.log }) : wisp;
+	const backend = routedBackend(wisp, opts.routes ?? {}, bridge("main"), opts.log);
 	return new NetStack({ backend, log: opts.log });
 }
 
@@ -46,5 +48,5 @@ export function browserNet(opts: { enabled: boolean; servers: string[] | null; r
  */
 export function browserNetSpec(opts: { enabled: boolean; servers: string[] | null; routes: Routes; tailscale?: TailscaleSpec }): NetSpec | undefined {
 	if (!opts.enabled) return undefined;
-	return { kind: "net", backend: { kind: "wisp", servers: opts.servers ?? [...DEFAULT_WISP_SERVERS], routes: opts.routes ?? undefined }, ...(opts.tailscale ? { tailscale: opts.tailscale } : {}) };
+	return { kind: "net", backend: { kind: "wisp", bridge: bridge("main"), servers: opts.servers ?? [...DEFAULT_WISP_SERVERS], routes: opts.routes ?? undefined }, ...(opts.tailscale ? { tailscale: opts.tailscale } : {}) };
 }

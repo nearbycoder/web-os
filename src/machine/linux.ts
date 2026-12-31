@@ -1,6 +1,6 @@
 import nodeSetup from "../../guest/linux/node-setup?raw"
 import nodeLauncher from "../../guest/linux/node?raw"
-import { savedExitNode } from "@uk/tailscale.ts"
+import { route, routeChange } from "../connect/route.ts"
 import { KW } from "@uk/kw.ts"
 import { ui$, isHeld, isStopped } from "@uk/store.ts"
 import { startTransfer } from "@uk/transfers.ts"
@@ -13,15 +13,15 @@ let firstRun:Promise<void>|undefined
 export function installHome(vm:KernelHandle) {
   if(!KW.config.distro||KW.config.root)return
   firstRun=(async()=>{
-    const direct=()=>!!KW.config.routes&&!KW.config.wisp?.length&&!(KW.config.tailscale&&savedExitNode(KW.config.tsServer))
+    const direct=()=>!!KW.config.routes&&!KW.config.wisp?.length&&route().mode==="browser"
     let mode=direct()
     const configure=async()=>{
       const setup=await vm.exec("sh",["-c",nodeSetup,"dusk",mode?"direct":"native"],{input:nodeLauncher})
       if(setup.exitCode!==0)throw Error(setup.stderr.trim())
     }
     let changes=configure()
-    if(vm.tailscale) {
-      const unsubscribe=ui$().subscribe(()=>{
+    {
+      const unsubscribe=routeChange(()=>{
         if(isStopped(ui$().get())){unsubscribe();return}
         if(mode===direct())return
         mode=direct()

@@ -53,6 +53,7 @@ const isBrowser = () => typeof (globalThis as { document?: unknown }).document !
 
 /** A Wisp backend; close() drops the WebSocket (and with it every stream). */
 export interface WispBackend extends NetBackend {
+	hostname(host: string): string;
 	udp: NonNullable<NetBackend["udp"]>;
 	close(): void;
 }
@@ -259,6 +260,7 @@ export function wispBackend(url: string | readonly string[], opts: WispBackendOp
 	}
 
 	return {
+		hostname: host => isIPv4(host) ? ipToName.get(ip4(host)) ?? host : host,
 		connect({ host, port }, ev): NetConnection {
 			const { id, st } = open(TYPE_TCP, host, port, ev);
 			return {

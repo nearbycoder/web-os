@@ -82,20 +82,24 @@ function Guide({topic}:{topic:number}) {
       <p>Resizing this machine requires reinstalling. Save important files first. A temporary boot discards changes when it stops.</p>
       <Action label="Open Bloody Kernel" run={()=>openApp("blood")}/>
     </>},
-    {title:"Remote access",icon:Network,tags:"tailscale tailnet ssh sftp scp hostname keys share connection address",body:<>
+    {title:"Remote access",icon:Network,tags:"tailscale tailnet ssh sftp scp hostname keys share connection address sync recovery drafts devices",body:<>
       <h2>Reach a running guest</h2>
-      <p>Use the site address to boot a separate desktop on each device. For a shell into this exact Linux session, open Remote Access, enable Tailscale and reboot. Follow the login link and approve the guest on your tailnet.</p>
+      <p>Use the site address to boot a separate Linux machine on each device. For a shell into this exact Linux session, open Remote Access, choose <b>Sign in with Tailscale</b> and approve the guest on your tailnet.</p>
       <p>In Remote Access, add your other machine’s Ed25519 <b>public</b> key, start SSH and copy the command. Compare the displayed host key fingerprint when connecting. The Linux user has sudo access. Only allow keys you control.</p>
       <p>Keep this device awake and its tab running. Closing or suspending the tab breaks remote access. A sleeping or backgrounded browser may throttle the network. Use Stop SSH to disconnect clients.</p>
       <Action label="Remote Access" run={()=>openApp("access")}/>
+      <h3>Continue on another device</h3>
+      <p>Run Dusk Connect with Tailscale on a computer you own. In Remote Access, choose that computer on both devices and use the same Linux distribution. Turn on draft sharing on both if you want unsaved text to follow you. Review changes before replacing a desktop.</p>
+      <p>Settings → Session keeps a local copy for refreshes and offline starts. Each device keeps its own disk, browser history and logins. Suspend Linux to resume running processes on this device.</p>
+      <Action label="Desktop recovery" run={()=>openSection("session")}/>
       <h3>On shared devices</h3>
-      <p>The Tailscale device identity stays in this browser profile. Log out in Network settings to forget the guest. Only run Dusk on an origin and device you trust.</p>
+      <p>The Tailscale identity stays in this browser profile. Use Forget device in Remote Access to remove it. Only run Dusk on an origin and device you trust.</p>
     </>},
     {title:"Network",icon:Server,tags:"ports browser preview localhost http internet wisp web services packages mirrors exit node",body:<>
       <h2>Packages and the internet</h2>
-      <p>By default the browser fetches signed Debian and Alpine packages over HTTPS through configured mirrors. General outbound TCP sockets need a trusted Wisp proxy or, for the main machine, an approved Tailscale exit node.</p>
-      <p>Configure these in Network. A proxy or exit node can see destinations and unencrypted traffic. Use secure protocols and servers you trust.</p>
-      <Action label="Network settings" run={()=>openSection("network")}/>
+      <p>By default, the browser downloads public npm, Debian and Alpine packages. For Linux web access, use Remote Access → Get Dusk Connect. Connect reaches public sites on ports 80 and 443. Choose a trusted Tailscale computer to send package downloads through your tailnet.</p>
+      <p>A selected Tailscale exit node takes priority for the main machine. You can also configure a Wisp proxy in Network. Network providers can see destinations and unencrypted traffic. Use secure protocols and servers you trust.</p>
+      <div className="ds-row"><Action label="Remote Access" run={()=>openApp("access")}/><Action label="Network settings" run={()=>openSection("network")}/></div>
       <h3>Preview a local website</h3>
       <p>Install Python 3 and run the command below from a folder you want to serve. In App Center → Run, open port 8000. Stop the server with Ctrl+C.</p>
       <pre>python3 -m http.server 8000 --bind 127.0.0.1</pre>

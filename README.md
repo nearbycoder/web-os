@@ -13,9 +13,19 @@ Right-click an icon or hold it on a touchscreen for shortcut actions. With the k
 - **Settings → Session** controls desktop recovery. After refresh, Dusk reopens windows, folders, browser history, editor drafts and shell tabs. Shells start fresh. Use **Suspend Linux** before leaving to resume running processes on this device. Clearing site data removes local recovery and disks.
 - **Files** and **Text Editor** work with the main Linux disk. Upload or download files explicitly. Under **Settings → Storage** you can export a backup or save boot files for offline use.
 - **App Center** installs Linux packages and launches command-line and Wayland programs. Try `npm ping` or `npx --yes cowsay Hello` in Terminal. The first Node command downloads the runtime. Public npm reads use the device’s connection. Private registries, publishing and arbitrary guest sockets require a separate network configuration.
-- **Browser** has web search, bookmarks, npm and Wikipedia results, and previews for guest web servers such as `localhost:3000`. External sites may require a device tab. **Linux Firefox** installs Firefox ESR inside Debian. For its external web traffic, select your own Tailscale exit node or a trusted Wisp server.
+- **Browser** has web search, bookmarks, npm and Wikipedia results, and previews for guest web servers such as `localhost:3000`. External sites may require a device tab. **Linux Firefox** installs Firefox ESR inside Debian. For its external web traffic, use Dusk Connect, a Tailscale exit node or a trusted Wisp server.
 - **Bloody Kernel** opens a second machine with x86-64 Alpine tools. Type `exit` at the root prompt to sync and power off. Use **Exchange** with `dusk-get` and `dusk-send FILE` to transfer files. The disk has its own backup and restore controls.
 - **Remote Access → Sign in with Tailscale** connects the main guest without rebooting and offers key-only SSH. Choose an exit node to route Linux internet traffic and package downloads over your tailnet. The client device must stay awake with the tab running. Opening the public address on another device starts its own machine.
+
+## Take your desktop with you
+
+1. Run [Dusk Connect](connect/README.md) on a computer you own using **Start with Tailscale**. This optional helper has no public endpoint. [Download builds](https://github.com/nearbycoder/web-os/releases) for Linux, Windows and macOS.
+2. On each device, open **Remote Access → Sign in with Tailscale**, choose the same computer, and select **Use for internet & sync**. Use the same distribution on both. If you already use a Tailscale exit node, select **Sync desktop**.
+3. Wait for the saved status before switching devices. Choose **Open tailnet desktop** when connecting another device for the first time. If both devices changed the desktop, review which copy to keep.
+
+Dusk saves window layout, open folders, shortcuts and pins to your computer. If you enable **Include unsaved text drafts** on both devices, public home folder drafts can travel as unsaved copies. Files, credentials, installed apps, browser history and processes stay on each device. The browser keeps a recovery copy even when offline. To start offline, save boot files while connected.
+
+Selecting a Tailscale computer routes web traffic and package downloads through it. If it disconnects, downloads wait for that route until you explicitly switch back to browser mirrors. Dusk Connect supports public IPv4 sites on ports 80 and 443. A Tailscale exit node takes precedence for the main guest. You can also use **Use this computer** with the local helper for web access without sharing desktop sessions.
 
 ## Build and host
 
@@ -34,6 +44,12 @@ Visit [localhost:42971](http://127.0.0.1:42971). The first build fetches pinned,
 The linked Vercel project automatically builds changes to `main`. Merging a pull request into `main` deploys the resulting commit. There are no service credentials or server-side VM processes in the public app.
 
 For private hosting on a Linux machine already signed in to Tailscale, run `tools/deploy-tailnet.sh` after building. It sets up a user service on loopback and Tailscale Serve over HTTPS. Check it with `tools/deploy-tailnet.sh status` and disable it with `tools/deploy-tailnet.sh stop`. This is separate from signing the guest in to a tailnet.
+
+## Tests
+
+Run `npm run e2e` against the local build with Playwright Chromium installed. Use `FF=1` or `WK=1` to test Firefox or WebKit. `node tests/portable.mjs` exercises offline startup. In the connect directory, run `go test -race ./...` and `go vet ./...`.
+
+For a two-device integration test, start the local build with `npm start`, then run `UNKERNEL_HEADSCALE=/path/to/headscale node tests/tailnet.mjs debian`. Repeat with `alpine`. This uses Go, Headscale 0.29.9 and a temporary userspace tailscaled on loopback. Set `UNKERNEL_TAILSCALE_DIR` if the Tailscale programs are outside /usr/bin. It exercises desktop handoff, conflicts and real package installs. Set `SKIPNET=1` to skip public downloads.
 
 ## Limits
 

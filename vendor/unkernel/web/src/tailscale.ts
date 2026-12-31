@@ -632,6 +632,7 @@ export async function forgetDevice(): Promise<void> {
 		saveSettings(saved);
 	}
 	if (cfgRef) { cfgRef.tailscale = null; cfgRef.tailscaleParam = false; delete cfgRef.settings.tailscale; }
+	window.dispatchEvent(new Event("dusk-ts-forget"));
 	ui.setOption("tailscale","off");
 	ui.setOption("tsexit","");
 	set({ saved: false, authURL: undefined, ...(live ? { state: "logged-out", name: "", addresses: [], relay: "", peers: 0, online: 0, devices: [], exitNodes: [], exitNode: null } : {}) });

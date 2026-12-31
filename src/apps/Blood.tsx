@@ -7,6 +7,7 @@ import "@xterm/xterm/css/xterm.css"
 import { KW } from "@uk/kw.ts"
 import { wm } from "@uk/wm.ts"
 import { store } from "@uk/prefs.ts"
+import { bridge, closeRoute } from "../connect/route"
 import { createBloodMachine, diskJob } from "../machine/blood.ts"
 import { checkTransfer } from "../machine/exchange.ts"
 import { HOME, childPath } from "../machine/paths.ts"
@@ -106,6 +107,7 @@ function Blood({controls,initial,startNow}:{controls:MachineControls;initial?:Fi
   }
   function finish(failed:string,status:string) {
     clearTimeout(timer.current)
+    closeRoute("x86")
     worker.current?.terminate()
     worker.current=null
     controls.running=false
@@ -144,7 +146,7 @@ function Blood({controls,initial,startNow}:{controls:MachineControls;initial?:Fi
         case "ready":clearTimeout(timer.current);setPhase("running");setStatus("Running");if(wm.focused()===id)focus();break
       }
     }
-    w.postMessage({type:"boot",ephemeral:temp,memory,capacity,cols:term.cols,rows:term.rows,network:KW.config.net,servers:KW.config.wisp??[]})
+    w.postMessage({type:"boot",ephemeral:temp,memory,capacity,cols:term.cols,rows:term.rows,network:KW.config.net,bridge:KW.config.net?bridge("x86"):undefined,servers:KW.config.wisp??[]})
     if(offer)w.postMessage({type:"offer",file:offer})
     if(received)w.postMessage({type:"hold"})
   }
@@ -191,6 +193,7 @@ function Blood({controls,initial,startNow}:{controls:MachineControls;initial?:Fi
     return ()=>{
       window.removeEventListener(offerEvent,incoming)
       window.removeEventListener("pagehide",flush);clearTimeout(timer.current)
+      closeRoute("x86")
       worker.current?.terminate();worker.current=null
       resize.disconnect();term.dispose();terminal.current=null
     }

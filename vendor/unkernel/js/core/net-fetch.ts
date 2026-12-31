@@ -26,11 +26,13 @@ import type { NetBackend, NetConnection, NetConnectionEvents, NetDatagramEvents,
 export type FetchRoute = string | ((req: Request) => Response | Promise<Response>);
 
 export interface FetchRoutesOptions {
+	preferTunnel?: () => boolean;
 	log?: (msg: string) => void;
 }
 
 /** close() aborts every served request and closes the inner backend. */
 export interface FetchRoutesBackend extends NetBackend {
+	abortRequests(): void;
 	close(): void;
 }
 
@@ -124,6 +126,12 @@ export function fetchRoutes(inner: NetBackend | undefined, routes: Record<string
 	const innerPing = inner?.ping?.bind(inner);
 
 	async function fetchFor(host: string, route: FetchRoute, req: Req, signal: AbortSignal): Promise<Response> {
+		// Older guest images use the browser-only aliases. When a route is
+		// selected, let these clients follow HTTPS through the tunnel too.
+		if (opts.preferTunnel?.() && (host === "npm.dusk.internal" || host === "runtime.dusk.internal")) {
+			const origin = host === "npm.dusk.internal" ? "https://registry.npmjs.org" : "https://nodejs.org/dist/v24.24.0";
+			return Response.redirect(origin + req.path, 307);
+		}
 		// The public registry's ping endpoint has no CORS header. Check the
         // live registry via its small CORS-enabled metadata response instead.
         if (host === "npm.dusk.internal" && /^\/-\/ping(?:\?|$)/.test(req.path)) {
@@ -248,6 +256,10 @@ export function fetchRoutes(inner: NetBackend | undefined, routes: Record<string
 			let head = `HTTP/1.1 ${status} ${res.statusText || REASONS[status] || ""}\r\n`;
 			if (len !== null && coding === null && status !== 204 && status !== 304) head += `Content-Length: ${len}\r\n`;
 			else if (chunked) head += "Transfer-Encoding: chunked\r\n";
+			if (status === 307 && (host === "npm.dusk.internal" || host === "runtime.dusk.internal")) {
+				const to = res.headers.get("location");
+				if (to && /^https:\/\/(registry\.npmjs\.org|nodejs\.org)\//.test(to)) head += "Location: " + to + "\r\n";
+			}
 			for (const h of COPY_HEADERS) {
 				const v = res.headers.get(h);
 				if (v !== null) head += `${h}: ${v}\r\n`;
@@ -329,7 +341,7 @@ export function fetchRoutes(inner: NetBackend | undefined, routes: Record<string
 		},
 		connect(addr, ev) {
 			const r = byIp.get(addr.host) ?? byName.get(normName(addr.host));
-			if (r && addr.port === 80) return serve(r.name, r.route, ev);
+			if (r && addr.port === 80 && (!opts.preferTunnel?.() || r.name.endsWith(".dusk.internal") || r.name === "dusk.internal")) return serve(r.name, r.route, ev);
 			// Another port (https): the real host, by name, as its address here is a routed one.
 			if (r) return inner ? inner.connect({ ...addr, host: r.name }, ev) : refused(ev, `connection refused (${r.name} serves port 80 only)`);
 			return inner ? inner.connect(addr, ev) : refused(ev, "connection refused");
@@ -339,6 +351,7 @@ export function fetchRoutes(inner: NetBackend | undefined, routes: Record<string
 		...(innerPing && {
 			ping: (host: string, timeoutMs: number) => byIp.has(host) ? Promise.resolve(true) : innerPing(host, timeoutMs),
 		}),
+		abortRequests() { for (const abort of [...conns]) abort(); },
 		close() {
 			for (const abort of [...conns]) abort();
 			inner?.close?.();

@@ -110,7 +110,7 @@ export function portable(workspace:Workspace,includeDrafts:boolean):Workspace{
     if(data.document){
       const d=data.document
       data.document={path:"",folder:HOME,wrap:d.wrap,cursor:d.cursor}
-      if(includeDrafts&&d.draft!==undefined&&(!d.path||safeFolder(d.path))){
+      if(includeDrafts&&d.draft!==undefined&&safeFolder(d.folder)&&(!d.path||safeFolder(d.path))){
         data.document.draft=d.draft
         data.document.copy=true
       }
@@ -120,4 +120,15 @@ export function portable(workspace:Workspace,includeDrafts:boolean):Workspace{
     if(w.app==="blood")data.running=false
     return {...w,data}
   })}
+}
+
+// Normalize property order and defaults before comparing a live capture with
+// the same desktop read back from a different device or a browser journal.
+export function syncPayload(w:Workspace,includeDrafts:boolean){
+  const copy=parseWorkspace(w,w.guest)
+  if(!copy)throw Error("The desktop cannot be shared in its current format.")
+  return portable(copy,includeDrafts)
+}
+export function hasDrafts(workspace:Workspace){
+  return workspace.windows.some(w=>w.data.document?.draft!==undefined)
 }

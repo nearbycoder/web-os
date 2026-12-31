@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from "react"
+import { allowLeave } from "@uk/autosuspend.ts"
+import { initSync, disconnectSession } from "../connect/session.ts"
 import { KW } from "@uk/kw.ts"
 import { wm, wm$, desktop, type WmWindow } from "@uk/wm.ts"
 import { apps$, openSection, SECTION_APP } from "@uk/sysapps.ts"
@@ -104,6 +106,8 @@ export async function setRecovery(enabled:boolean){
   set({enabled})
   if(enabled){previous="";await saveWorkspace()}
   else{
+    disconnectSession()
+    for(const guest of ["debian","alpine"])store("session-peer-"+guest,"")
     writing++
     current=null
     clearTimeout(timer)
@@ -112,6 +116,8 @@ export async function setRecovery(enabled:boolean){
   }
 }
 export async function resetRecovery(){
+  disconnectSession()
+  for(const guest of ["debian","alpine"])store("session-peer-"+guest,"")
   suspended=true
   writing++
   clearTimeout(timer)
@@ -190,14 +196,42 @@ async function restore(saved:Workspace,resumed:boolean){
   if(failed)KW.ui?.toast("Some apps could not reopen. Your disk and other windows are available.")
 }
 
+function preferences(saved:Workspace){
+  if(saved.pins){
+    store("pins",JSON.stringify(saved.pins))
+    window.dispatchEvent(new StorageEvent("storage",{key:"kw.pins"}))
+  }
+  if(saved.names){
+    for(const id of [...kinds,"welcome","install"])store("shortcut-"+id,saved.names[id]||"")
+    window.dispatchEvent(new Event("dusk-shortcut-sync"))
+  }
+}
+export async function replaceWorkspace(w:Workspace,before:()=>void){
+  if(!status.enabled||!status.ready||!persist())throw Error("The desktop cannot be restored on this disk.")
+  // Never allow a remote restore to throw away a dirty local document.
+  if([...content.values()].some(v=>v.document?.draft!==undefined))throw Error("Save or close your local drafts before opening the tailnet desktop.")
+  if(wm.get("app-blood")&&content.get("app-blood")?.running)throw Error("Stop Bloody Kernel before changing desktops.")
+  if(await KW.beforeReboot?.()===false)throw Error("Linux could not finish its disk save.")
+  suspended=true
+  clearTimeout(timer)
+  const result=await writeCache(guest(),JSON.stringify({...w,updated:Math.max(Date.now(),version+1)}))
+  if(result==="none"){suspended=false;throw Error("Clear space for desktop recovery first.")}
+  before()
+  preferences(w)
+  allowLeave()
+  location.reload()
+}
 export async function startWorkspace(resumed:boolean){
   if(!persist()){
     set({ready:true,place:"temporary"})
     if(KW.config.distro&&!KW.config.root)KW.ui?.toast("Temporary desktop. If this disk is open in another tab, close that tab and reload before working.",{action:"Storage",run:()=>openSection("storage"),ms:20000})
     return
   }
+  const cache=status.enabled?await readCache(guest()):null
+  const remote=await initSync(cache,resumed)
   if(status.enabled){
-    const saved=await readCache(guest())
+    const saved=remote||cache
+    if(remote)preferences(remote)
     if(saved){
       version=saved.updated
       await restore(saved,resumed)
