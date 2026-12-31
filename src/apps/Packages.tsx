@@ -3,6 +3,7 @@ import {
   AppWindow, Box, Check, ChevronDown, Command, Download, ExternalLink, Grid2X2, HardDrive,
   LoaderCircle, PackageOpen, Pin, PinOff, Play, RefreshCw, Search, Sparkles, SquareTerminal, Trash2, X,
 } from "lucide-react"
+import { useWindowData } from "../session/content"
 import { APPS, GROUPS } from "@uk/apps/index.ts"
 import { isPageApp, type App, type TerminalApp } from "@uk/apps/types.ts"
 import { KW } from "@uk/kw.ts"
@@ -42,14 +43,14 @@ const isInstalled=(d:TerminalApp,set:Set<string>)=>{
 }
 interface Guard {busy:boolean}
 
-export function openPackages(section?:string) {
+export function openPackages(section?:string,search="") {
   if(wm.get(id)) {
     wm.focus(id)
     if(section)window.dispatchEvent(new CustomEvent("dusk-packages",{detail:section}))
     return
   }
   const guard:Guard={busy:false}
-  appWindow("packages",<Packages guard={guard} initial={section}/>,{
+  appWindow("packages",<Packages guard={guard} initial={section} search={search}/>,{
     w:893,h:596,minW:380,
     onClose:()=>{
       if(guard.busy){wm.minimize(id);notify("Package manager is still working.");return false}
@@ -57,7 +58,7 @@ export function openPackages(section?:string) {
   })
 }
 
-function Packages({guard,initial}:{guard:Guard;initial?:string}) {
+function Packages({guard,initial,search:initialQuery}:{guard:Guard;initial?:string;search:string}) {
   const [section,setSection]=useState(initial||"discover")
   useEffect(()=>{
     function navigate(e:Event){
@@ -67,7 +68,8 @@ function Packages({guard,initial}:{guard:Guard;initial?:string}) {
     window.addEventListener("dusk-packages",navigate)
     return ()=>window.removeEventListener("dusk-packages",navigate)
   },[])
-  const [query,setQuery]=useState("")
+  const [query,setQuery]=useState(initialQuery)
+  useWindowData(id,{section,query})
   const [installed,setInstalled]=useState(new Set<string>())
   const [error,setError]=useState("")
   const [working,setWorking]=useState("")

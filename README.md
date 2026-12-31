@@ -6,13 +6,16 @@ The desktop is served as static files. CPU, memory and disk storage come from th
 
 ## Start
 
-Open [os.nearbycoder.com](https://os.nearbycoder.com) in a current browser. Choose the full-screen button on the right of the menu bar or use **Dusk OS → Install on this device**. On an iPhone, use Safari’s **Share → Add to Home Screen**. On touch devices, tap an app to start and use the home button to return.
+Open [os.nearbycoder.com](https://os.nearbycoder.com) in a current browser. Choose the full-screen button on the right of the menu bar or use **Dusk OS → Install on this device**. On an iPhone, use Safari’s **Share → Add to Home Screen**. On Android, use Chrome’s **Add to Home screen → Install**. On touch devices, tap an app to start and use the home button to return.
 
+Right-click an icon or hold it on a touchscreen for shortcut actions. With the keyboard, focus an icon and press Shift+F10. Use F2 to rename it.
+
+- **Settings → Session** controls desktop recovery. After refresh, Dusk reopens windows, folders, browser history, editor drafts and shell tabs. Shells start fresh. Use **Suspend Linux** before leaving to resume running processes on this device. Clearing site data removes local recovery and disks.
 - **Files** and **Text Editor** work with the main Linux disk. Upload or download files explicitly. Under **Settings → Storage** you can export a backup or save boot files for offline use.
 - **App Center** installs Linux packages and launches command-line and Wayland programs. Try `npm ping` or `npx --yes cowsay Hello` in Terminal. The first Node command downloads the runtime. Public npm reads use the device’s connection. Private registries, publishing and arbitrary guest sockets require a separate network configuration.
 - **Browser** has web search, bookmarks, npm and Wikipedia results, and previews for guest web servers such as `localhost:3000`. External sites may require a device tab. **Linux Firefox** installs Firefox ESR inside Debian. For its external web traffic, select your own Tailscale exit node or a trusted Wisp server.
 - **Bloody Kernel** opens a second machine with x86-64 Alpine tools. Type `exit` at the root prompt to sync and power off. Use **Exchange** with `dusk-get` and `dusk-send FILE` to transfer files. The disk has its own backup and restore controls.
-- **Remote Access** connects the running main guest to your own tailnet and offers key-only SSH. The client device must stay awake with the tab running. Opening the public address on another device starts its own machine.
+- **Remote Access → Sign in with Tailscale** connects the main guest without rebooting and offers key-only SSH. Choose an exit node to route Linux internet traffic and package downloads over your tailnet. The client device must stay awake with the tab running. Opening the public address on another device starts its own machine.
 
 ## Build and host
 

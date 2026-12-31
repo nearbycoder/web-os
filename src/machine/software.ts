@@ -1,5 +1,5 @@
 import { KW } from "@uk/kw.ts"
-import { guest, shell } from "./linux.ts"
+import { flushChanges, guest, shell } from "./linux.ts"
 import { baseName } from "./paths.ts"
 
 export type Package={name:string;description:string}
@@ -71,6 +71,7 @@ export async function runPackages(job:Job,names:string[],log:(s:string)=>void) {
   try {
     await Promise.all([process.stdin.close().catch(()=>{}),consume(process.stdout,log),consume(process.stderr,log),process.ended])
     if(process.exitCode!==0)throw Error("Package manager exited with status "+(process.exitCode??"unknown")+". Check the log below.")
+    await flushChanges()
   }finally {await process.close()}
 }
 

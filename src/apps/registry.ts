@@ -5,7 +5,7 @@ const definitions: Record<LocalApp,[string,string,string,()=>Promise<void>]> = {
   web:["Browser","Visit websites, search npm and Wikipedia, or open a guest web server","🌐",async()=> (await import("./Browser")).openBrowser()],
   files:["Files","Browse the Linux filesystem, upload, download and run files","📁",async()=> (await import("./Files")).openFiles()],
   packages:["App Center","Install, manage and launch Linux software","📦",async()=> (await import("./Packages")).openPackages()],
-  editor:["Text Editor","Write text or code and save it in Linux","📝",async()=> (await import("./Editor")).openEditor()],
+  editor:["Text Editor","Write text or code and save it in Linux","📝",async()=> { (await import("./Editor")).openEditor() }],
   access:["Remote Access","Tailscale, SSH and web services","⛶",async()=> (await import("./Access")).openAccess()],
   blood:["Bloody Kernel","Start the x86-64 machine with Alpine Linux tools","🩸",async()=> (await import("./Blood")).openBlood()],
   guide:["Dusk Guide","Using Dusk OS, saving files and connecting machines","📖",async()=> (await import("./Guide")).openGuide()],

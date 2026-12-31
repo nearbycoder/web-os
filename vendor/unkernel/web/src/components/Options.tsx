@@ -36,6 +36,7 @@ import { useStore, type Options as Opts } from "../store.ts";
 import { autoFont } from "../ui.ts";
 import { chooseExitNode } from "../tailscale.ts";
 import { THEMES, setTheme, useTheme } from "../themes/index.ts";
+import { RecoveryOptions } from "@dusk/ui/Recovery";
 import { StorageQuota, useStorageEstimate } from "./StorageQuota.tsx";
 
 /** A field changed: the store's option of its name, or the font size (applied at once). */
@@ -479,6 +480,7 @@ export function SessionOptions() {
 	const autoNote = `When the tab has been hidden that long, a system you have used since it booted is saved as with Suspend and paused; shown again, it goes on where it was (or, if the browser dropped the page meanwhile, resumes from the saved session). Default: ${autoSuspendLabel(cfg.autosuspendDefault).toLowerCase()} ${cfg.mobile ? "on phones and tablets, which may drop a background tab at any time" : "on desktops, where a background tab keeps running"}.`;
 	return (
 		<OptionsForm>
+			<RecoveryOptions />
 			<fieldset className="flex flex-col gap-1.5">
 				<legend className="mb-1.5 text-[11.5px] text-faint">Suspend in the background</legend>
 				<div className="flex flex-wrap gap-x-5 gap-y-1" role="radiogroup" id="opt-autosuspend">

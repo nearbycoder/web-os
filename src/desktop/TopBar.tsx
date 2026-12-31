@@ -94,6 +94,7 @@ export function TopBar() {
         {label:"Change Linux distribution…",icon:<HardDrive/>,run:()=>openSection("distro")},
         {label:"Open Bloody Kernel",icon:<SquareTerminal/>,run:()=>openApp("blood")},
         null,
+        {label:"Desktop recovery",icon:<Monitor/>,run:()=>openSection("session")},
         {label:"Suspend Linux",icon:<Moon/>,disabled:!running,run:()=>KW.ui?.suspend()},
         {label:"Restart Linux…",icon:<RefreshCw/>,run:()=>KW.ui?.confirmReboot()},
       ],<><img alt="" width={24} height={24} src="/images/dusk.svg"/><strong>Dusk OS</strong></>)}

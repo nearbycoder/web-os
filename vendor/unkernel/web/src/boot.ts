@@ -35,6 +35,7 @@ import { createDisplayUi } from "./display.ts";
 import { isPageChrome, ownsKeys } from "./focus.ts";
 import { agoSince, capitalize, fmtMiB, fmtS, fmtSize, plural } from "./format.ts";
 import { KW } from "./kw.ts";
+import { startWorkspace, resetRecovery } from "@dusk/session/workspace.ts";
 import { installHome } from "@dusk/machine/linux.ts";
 import { waitPort } from "./launcher.ts";
 import { browserNet, browserNetSpec } from "./net.ts";
@@ -563,6 +564,7 @@ export function start(): void {
 			? await runDataJob<{ size: number; blocks: number }>({ op: "import", bytes }, { log: dataLog })
 			: await importDataDisk(bytes, { log: dataLog });
 		ui.hostLog(`[host] data disk: imported ${r.blocks} blocks into ${storeName(dataBackend())}; reloading`);
+		await resetRecovery();
 		reloadPage();
 		return r;
 	};
@@ -571,6 +573,7 @@ export function start(): void {
 		await takeOverData();
 		if (dataBackend() === "opfs") await resetOpfsDataDisk();
 		else await resetDataDisk();
+		await resetRecovery();
 		ui.hostLog(`[host] data disk: reset (${storeName(dataBackend())}); reloading`);
 		reloadPage();
 	};
@@ -647,6 +650,7 @@ export function start(): void {
 	KW.windows = terminals; // "windows": the name the browser tests use
 	KW.ready = () => guestReady;
 	void guestReady.then(installHome, () => {});
+	void guestReady.then(() => startWorkspace(!!resumed), () => {}).catch((e) => ui.hostLog("Desktop recovery: " + String(e)));
 	// ?showcase: the scripted tour of the demos (launcher.ts).
 	// No URL-triggered installs on a saved desktop.
 	// Fresh apk indexes, fetched by the page over Wisp and pushed in once user space runs (apk.ts).

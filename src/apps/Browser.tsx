@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, Copy, ExternalLink, Flame, Globe, House, Package, RefreshCw, Search, SquareTerminal, Star, X } from "lucide-react"
+import { useWindowData } from "../session/content"
+import type { BrowserView } from "../session/model"
 import { APPS } from "@uk/apps/index.ts"
 import { launch, unavailable } from "@uk/launcher.ts"
 import { openPreview } from "@uk/preview.ts"
@@ -13,8 +15,8 @@ import { Alert, appWindow, ask, message, notify } from "./common"
 import { report } from "./registry"
 import "./browser.css"
 
-export function openBrowser() {
-  appWindow("web",<Browser/>,{w:908,h:595,minW:334,minH:285})
+export function openBrowser(restore?:BrowserView) {
+  appWindow("web",<Browser restore={restore}/>,{w:908,h:595,minW:334,minH:285})
 }
 
 const home:Page={kind:"home"}
@@ -80,12 +82,14 @@ function Embedded({url}:{url:string}){
   </>
 }
 
-function Browser() {
-  const [history,setHistory]=useState<Page[]>([home])
-  const [index,setIndex]=useState(0)
+function Browser({restore}:{restore?:BrowserView}) {
+  const [history,setHistory]=useState<Page[]>(restore?.pages||[home])
+  const [index,setIndex]=useState(restore?.index??0)
   const page=history[index]!
-  const [input,setInput]=useState("")
-  const [engine,setEngine]=useState<Engine>("Web")
+  const [input,setInput]=useState(pageLabel(page))
+  const [engine,setEngine]=useState<Engine>(restore?.engine??"Web")
+  const first=Math.max(index-19,0)
+  useWindowData("app-web",{browser:{pages:history.slice(first,first+24),index:index-first,engine}})
   const [marks,setMarks]=useState(readFavorites)
   const [error,setError]=useState("")
   const [revision,reload]=useState(0)

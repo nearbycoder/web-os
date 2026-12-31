@@ -10,6 +10,7 @@ import { store } from "@uk/prefs.ts"
 import { openSection } from "@uk/sysapps.ts"
 import { newTerminalWindow } from "@uk/terminals.ts"
 import { openApp, report } from "../apps/registry"
+import { markChanged } from "../session/content"
 import { Pixel } from "./Pixel"
 
 type Props={id:string;label:string;running:boolean;open:()=>void}
@@ -66,6 +67,7 @@ export function Shortcut({id,label,open,running}:Props){
     const value=name.trim().slice(0,36)
     store(key,value===label?"":value)
     setCustom(value===label?"":value)
+    markChanged()
     setEditing(false)
     requestAnimationFrame(()=>button.current?.focus({preventScroll:true}))
   }

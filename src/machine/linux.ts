@@ -159,6 +159,11 @@ cat > "$tmp"
 if [ -n "$old" ]; then chmod "$old" "$tmp"; fi
 if [ "$3" = yes ]; then mv -fT "$tmp" "$dest"; else ln "$tmp" "$dest"; fi`
 
+export async function flushChanges() {
+  if(!ui$().get().disk?.saved)return
+  if(!await KW.sync?.({timeout:6000}))throw Error("Linux could not confirm that the disk is saved. Keep this tab open and check Storage.")
+}
+
 export async function writeFile(path:string,blob:Blob,replace=false,signal?:AbortSignal) {
   const vm=await guest()
   const process=await vm.spawn("sh",["-c",SAVE,"dusk",path,String(blob.size),replace?"yes":"no"],{pty:false,signal})
@@ -168,6 +173,7 @@ export async function writeFile(path:string,blob:Blob,replace=false,signal?:Abor
     const copy=blob.stream().pipeTo(process.stdin,{signal}).catch((e:unknown)=>e)
     const [,error,failed]=await Promise.all([stdout,stderr,copy,process.ended])
     if(process.exitCode!==0||failed)throw Error(error.trim()||String(failed||"Could not save this file"))
+    await flushChanges()
     refreshFiles()
   } finally { await process.close() }
 }

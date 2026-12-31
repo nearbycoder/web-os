@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { ArrowDownToLine, ArrowUpFromLine, CircleStop, ArrowLeftRight, HardDrive, Play, Power, Settings2 } from "lucide-react"
+import { useWindowData } from "../session/content"
 import { Terminal } from "@xterm/xterm"
 import { FitAddon } from "@xterm/addon-fit"
 import "@xterm/xterm/css/xterm.css"
@@ -27,7 +28,7 @@ const memoryDefault=()=> {
 }
 
 const offerEvent="dusk-x86-offer"
-export function openBlood(file?:File) {
+export function openBlood(file?:File,startNow=true) {
   if(file) {
     checkTransfer(file.name,file.size)
     if(!KW.config.net)throw Error("Enable networking to exchange files with Bloody Kernel.")
@@ -38,7 +39,7 @@ export function openBlood(file?:File) {
     return
   }
   const controls:MachineControls={running:false,busy:false,focus:()=>{},close:()=>{}}
-  appWindow("blood",<Blood controls={controls} initial={file}/>,{
+  appWindow("blood",<Blood controls={controls} initial={file} startNow={startNow}/>,{
     w:786,h:528,minW:385,minH:265,
     onFocus:()=>controls.focus(),
     onClose:()=>{
@@ -50,7 +51,7 @@ export function openBlood(file?:File) {
   })
 }
 
-function Blood({controls,initial}:{controls:MachineControls;initial?:File}) {
+function Blood({controls,initial,startNow}:{controls:MachineControls;initial?:File;startNow:boolean}) {
   const [exchange,setExchange]=useState(!!initial)
   const [offer,setOffer]=useState<File|null>(initial||null)
   const [received,setReceived]=useState<File|null>(null)
@@ -71,6 +72,7 @@ function Blood({controls,initial}:{controls:MachineControls;initial?:File}) {
   useUnload(!["off"].includes(phase))
   const busy=phase==="busy"
   const active=phase!=="off"&&!busy
+  useWindowData(id,{running:active&&!temporary})
   const focus=()=>{if(!KW.config.coarse) terminal.current?.focus()}
   function send(s:string) {worker.current?.postMessage({type:"input",bytes:encoder.encode(s)})}
   async function inspect() {
@@ -184,7 +186,8 @@ function Blood({controls,initial}:{controls:MachineControls;initial?:File}) {
     window.addEventListener(offerEvent,incoming)
     window.addEventListener("pagehide",flush)
     controls.focus=focus
-    start()
+    if(startNow)start()
+    else { setPhase("off");setStatus("Machine off");void inspect() }
     return ()=>{
       window.removeEventListener(offerEvent,incoming)
       window.removeEventListener("pagehide",flush);clearTimeout(timer.current)

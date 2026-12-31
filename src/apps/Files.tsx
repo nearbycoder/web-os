@@ -4,25 +4,27 @@ import {
   Folder, FolderPlus, HardDrive, Home, Image, LayoutGrid, Link2, List, Pencil, Play, RefreshCw,
   Search, SquareTerminal, Trash2, Upload, X,
 } from "lucide-react"
+import { useWindowData } from "../session/content"
+import type { Folder as FolderView } from "../session/model"
 import { checkTransfer } from "../machine/exchange.ts"
 import { wm } from "@uk/wm.ts"
 import { Menu, type MenuEntry } from "@uk/components/Menu.tsx"
 import { Pixel } from "../desktop/Pixel"
 import { childPath, HOME, parentPath, resolvePath, TRASH, validateName, type FileEntry } from "../machine/paths"
-import { exists, filesChanged, listFiles, readFile, shell, terminalAt, uploadFile } from "../machine/linux"
+import { exists, filesChanged, flushChanges, listFiles, readFile, shell, terminalAt, uploadFile } from "../machine/linux"
 import { Alert, appWindow, ask, download, formatBytes, message, notify } from "./common"
 import { openEditor } from "./Editor"
 import "./files.css"
 
 const id="app-files"
 const navigate="dusk-navigate"
-export function openFiles(path?:string) {
+export function openFiles(path?:string,restore?:FolderView) {
   if(wm.get(id)) {
     wm.focus(id)
     if(path) window.dispatchEvent(new CustomEvent(navigate,{detail:path}))
     return
   }
-  appWindow("files",<Files initial={path||HOME}/>,{w:831,h:528})
+  appWindow("files",<Files initial={path||HOME} restore={restore}/>,{w:831,h:528})
 }
 const places=[
   {label:"Home",path:HOME,icon:Home},
@@ -52,12 +54,12 @@ function glyph(f:FileEntry,grid:boolean) {
   if(/README|\.txt$/i.test(f.name))return grid?<Pixel id="welcome" size={47}/>:<FileText/>
   return <File/>
 }
-function Files({initial}:{initial:string}) {
+function Files({initial,restore}:{initial:string;restore?:FolderView}) {
   const [path,setPath]=useState(initial)
   const [entries,setEntries]=useState<FileEntry[]>([])
   const [selected,setSelected]=useState<string|null>(null)
-  const [grid,setGrid]=useState(true)
-  const [hidden,setHidden]=useState(false)
+  const [grid,setGrid]=useState(restore?.grid??true)
+  const [hidden,setHidden]=useState(restore?.hidden??false)
   const [search,setSearch]=useState(false)
   const [query,setQuery]=useState("")
   const [editingPath,setEditingPath]=useState(false)
@@ -69,7 +71,8 @@ function Files({initial}:{initial:string}) {
   const [dragging,setDragging]=useState(false)
   const [image,setImage]=useState<{url:string;name:string}|null>(null)
   const [history,setHistory]=useState({dirs:[initial],index:0})
-  const [sort,setSort]=useState<"name"|"size"|"modified">("name")
+  const [sort,setSort]=useState<"name"|"size"|"modified">(restore?.sort??"name")
+  useWindowData(id,{folder:{path,hidden,sort,grid}})
   const count=useRef(0)
   const upload=useRef<HTMLInputElement>(null)
   const view=useRef<HTMLDivElement>(null)
@@ -112,7 +115,7 @@ function Files({initial}:{initial:string}) {
   async function perform(label:string,task:()=>Promise<void>,reload=false) {
     if(busy||loading)return
     setBusy(label);setError("")
-    try{await task();if(reload)refresh()}
+    try{await task();if(reload){await flushChanges();refresh()}}
     catch(e){setError(message(e))}
     finally{setBusy("")}
   }

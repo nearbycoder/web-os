@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Download, FilePlus2, Folder, Play, Save, WrapText } from "lucide-react"
+import { useWindowData } from "../session/content"
+import type { DocumentView } from "../session/model"
 import { wm } from "@uk/wm.ts"
 import { KW } from "@uk/kw.ts"
 import { baseName, HOME, parentPath, resolvePath, validateName } from "../machine/paths"
@@ -12,14 +14,14 @@ const documents=new Map<string,DocumentState>()
 let seq=0
 const other=(path:string,id?:string)=>[...documents.values()].find(doc=>doc.id!==id&&doc.path===path)
 
-export function openEditor(path="",folder=HOME) {
+export function openEditor(path="",folder=HOME,restore?:DocumentView) {
   const existing=path?other(path):undefined
-  if(existing&&wm.get(existing.id)) {wm.focus(existing.id);return}
+  if(existing&&wm.get(existing.id)) {wm.focus(existing.id);return existing.id}
   const id=wm.get("app-editor")?"editor-"+(++seq):"app-editor"
   const doc:DocumentState={id,path,dirty:false,busy:false}
   documents.set(id,doc)
   function remove() {documents.delete(id);wm.remove(id)}
-  appWindow("editor",<Editor doc={doc} directory={folder}/>,{
+  appWindow("editor",<Editor doc={doc} directory={folder} restore={restore}/>,{
     id,w:744,h:530,minW:340,
     title:(path?baseName(path):"Untitled")+" — Text Editor",
     onClose:()=>{
@@ -29,37 +31,51 @@ export function openEditor(path="",folder=HOME) {
       return false
     },
   })
+  return id
 }
 
-function Editor({doc,directory}:{doc:DocumentState;directory:string}) {
+function Editor({doc,directory,restore}:{doc:DocumentState;directory:string;restore?:DocumentView}) {
+  const recovered=restore?.draft!==undefined
   const [path,setPath]=useState(doc.path)
   const [draft,setDraft]=useState(doc.path||resolvePath("Untitled.txt",directory))
   const [savingAs,setSavingAs]=useState(false)
-  const [text,setText]=useState("")
-  const [original,setOriginal]=useState("")
-  const [loading,setLoading]=useState(!!doc.path)
-  const [wrap,setWrap]=useState(true)
+  const [text,setText]=useState(restore?.draft??"")
+  const [original,setOriginal]=useState(restore?.original??"")
+  const [loading,setLoading]=useState(!!doc.path&&!recovered)
+  const [wrap,setWrap]=useState(restore?.wrap??true)
   const [cursor,setCursor]=useState({line:1,col:1})
   const [error,setError]=useState("")
-  const [loaded,setLoaded]=useState(!doc.path)
+  const [loaded,setLoaded]=useState(!doc.path||recovered)
   const el=useRef<HTMLTextAreaElement>(null)
-  const crlf=useRef(false)
+  const crlf=useRef(restore?.crlf??false)
   const dirty=text!==original
   doc.dirty=dirty
   doc.busy=loading
   useUnload(dirty||loading)
+  useWindowData(doc.id,{document:{path,folder:directory,wrap,crlf:crlf.current,cursor:el.current?.selectionStart??restore?.cursor??0,
+    ...(dirty?{draft:text,original}:{}),
+  }})
+  useEffect(()=>{
+    if(!loaded||!restore||!el.current)return
+    el.current.setSelectionRange(restore.cursor,restore.cursor)
+    trackCursor()
+  },[loaded,restore])
   useEffect(()=>{
     wm.update(doc.id,{title:(dirty?"• ":"")+(path?baseName(path):"Untitled")+" — Text Editor"})
   },[path,dirty,doc.id])
   async function load() {
-    if(!doc.path) {if(!KW.config.coarse)el.current?.focus();return}
+    if(recovered) {
+      if(restore.copy)notify("Recovered a draft from your tailnet. Save a copy to keep it on this disk.")
+      return
+    }
+    if(!doc.path) {if(!restore&&!KW.config.coarse)el.current?.focus();return}
     setLoading(true);setError("")
     try {
       const content=await readText(doc.path)
       crlf.current=/\r\n/.test(content)
       const t=content.replace(/\r\n/g,"\n")
       setText(t);setOriginal(t);setLoaded(true)
-      if(!KW.config.coarse)requestAnimationFrame(()=>el.current?.focus())
+      if(!restore&&!KW.config.coarse)requestAnimationFrame(()=>el.current?.focus())
     }catch(e){setError(message(e))}
     finally{setLoading(false)}
   }

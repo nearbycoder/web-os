@@ -60,6 +60,57 @@ async function icons(p){
   await p.locator("#win-app-packages").waitFor()
   console.log("Icon menus, pinning, renaming and keyboard controls work")
 }
+async function recovery(p){
+  await icon(p,"files").click({button:"right"})
+  await choose(p,"Projects")
+  await p.locator('#win-app-files [aria-label="hello.sh"]').waitFor()
+  await p.locator('#win-app-files [aria-label="List view"]').click()
+  await p.evaluate(async()=>{
+    await KW.windows.open({window:"terminal-1",select:false})
+    await KW.windows.open({window:"new",select:false})
+    KW.wm.snap("app-files","right")
+    KW.wm.minimize("terminal-1")
+    KW.wm.minimize("app-packages")
+  })
+  await icon(p,"welcome").click()
+  const editor=p.locator('#win-app-editor [aria-label="Document text"]')
+  await editor.fill("Saved before refresh ☀")
+  await p.locator('#win-app-editor').getByRole("button",{name:"Save",exact:true}).click()
+  await p.waitForFunction(()=>!KW.wm.get("app-editor")?.title.includes("•"))
+  await p.locator('#win-app-editor [aria-label="New document"]').click()
+  const draft=p.locator('#win-editor-1 [aria-label="Document text"]')
+  await draft.fill("A draft that I have not saved yet 🐈")
+  await p.evaluate(()=>{
+    KW.wm.resize("editor-1",{x:90,y:104,w:580,h:390})
+    KW.wm.maximize("app-editor",true)
+    KW.wm.focus("editor-1")
+  })
+  await p.reload()
+  await ready(p)
+  await p.waitForFunction(()=>!!KW.wm.get("editor-1"))
+  await p.waitForFunction(()=>document.querySelectorAll(".editor-app textarea").length===2)
+  const contents=await p.locator(".editor-app textarea").evaluateAll(els=>els.map(el=>el.value))
+  assert.deepEqual(contents.sort(),["A draft that I have not saved yet 🐈","Saved before refresh ☀"])
+  const read=()=>p.evaluate(()=>{
+    const wm=KW.wm,e=wm.get("editor-1")
+    return {
+      editor:e&&[e.x,e.y,e.w,e.h],max:wm.get("app-editor")?.maximized,focused:wm.focused(),
+      terminal:wm.get("terminal-1")?.minimized,tabs:KW.windows.list().length,
+      packages:wm.get("app-packages")?.minimized,files:wm.get("app-files")?.snap,
+    }
+  })
+  assert.deepEqual(await read(),{editor:[90,104,580,390],max:true,focused:"editor-1",terminal:true,tabs:3,packages:true,files:"right"})
+  await p.locator('#win-app-files [aria-label="hello.sh"]').waitFor({state:"attached"})
+  await p.locator('#win-app-files [aria-label="Grid view"]').waitFor({state:"attached"})
+  await p.evaluate(()=>KW.wm.close("app-packages"))
+  await p.reload()
+  await ready(p)
+  await draft.waitFor()
+  assert.equal((await read()).packages,undefined)
+  assert.equal(await draft.inputValue(),"A draft that I have not saved yet 🐈")
+  console.log("Recovery preserves files, unsaved drafts, shells, folders, layout and closed windows")
+}
+
 async function touch(){
   const p=await desktop(true)
   const files=icon(p,"files")
@@ -88,6 +139,7 @@ async function touch(){
 try{
   const p=await desktop()
   await icons(p)
+  await recovery(p)
   await p.close()
   await touch()
   assert.deepEqual(errors,[])

@@ -1,3 +1,4 @@
+import { useWindowData } from "../session/content"
 import { useState, type ReactNode } from "react"
 import { AppWindow, BookOpen, Box, Cpu, Database, FolderOpen, Network, Search, Server, SquareTerminal } from "lucide-react"
 import { openSection } from "@uk/sysapps.ts"
@@ -8,15 +9,16 @@ import { appWindow, formatBytes } from "./common"
 import { openApp } from "./registry"
 import "./guide.css"
 
-export function openGuide() {
-  appWindow("guide",<Guide/>,{w:764,h:520,minW:340})
+export function openGuide(topic=0) {
+  appWindow("guide",<Guide topic={topic}/>,{w:764,h:520,minW:340})
 }
 function Action({label,run}:{label:string;run:()=>void}) {
   return <button className="ds-button" onClick={run}>{label}</button>
 }
 
-function Guide() {
-  const [pick,setPick]=useState(0)
+function Guide({topic}:{topic:number}) {
+  const [pick,setPick]=useState(topic)
+  useWindowData("app-guide",{topic:pick})
   const [search,setSearch]=useState("")
   const disk=useStore(s=>s.disk)
   const booted=useStore(s=>s.state==="running")
@@ -76,7 +78,7 @@ function Guide() {
       <h2>Boot an x86-64 machine</h2>
       <p>Bloody Kernel runs in a separate QEMU worker with Alpine Linux and a root shell. Initial boot takes longer than the main desktop. Software emulation uses the client CPU.</p>
       <pre>uname -a{"\n"}apk add jq{"\n"}jq --version{"\n"}exit</pre>
-      <p>Type <code>exit</code> at the root prompt to sync the disk and shut down. Then use Machine options to change RAM, make a backup or restore it. The memory limit is 2,047 MiB, with disk choices of 256 MiB, 1 GiB and 4 GiB.</p>
+      <p>Type <code>exit</code> at the root prompt to sync the disk and shut down. Then use Machine options to change RAM, make a backup or restore it. The memory limit is 2,047 MiB, with disk choices of 256 MiB, 1, 4, 16 and 64 GiB.</p>
       <p>Resizing this machine requires reinstalling. Save important files first. A temporary boot discards changes when it stops.</p>
       <Action label="Open Bloody Kernel" run={()=>openApp("blood")}/>
     </>},
