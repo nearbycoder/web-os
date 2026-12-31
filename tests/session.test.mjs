@@ -69,3 +69,17 @@ test("a plugin edit stays local, cannot launch on recovery, and blocks automatic
   assert.deepEqual(unknown.windows[0].data.launcher,{page:"search",query:launcher.query})
   assert.equal(hasDrafts(unknown),false)
 })
+
+test("graphical Linux recovery keeps one prompt per catalog ID without titles, URLs or commands",()=>{
+  const raw=saved([
+    ["linux",{program:"firefox",title:"Private page",url:"https://example.org/?secret",command:"whoami"}],
+    ["linux",{program:"firefox",argv:["danger"]}],
+    ["linux",{program:"../run.sh"}],
+    ["linux",{program:"galculator"}],
+    ["linux",{program:"firefox --new-tab"}],
+  ])
+  const clean=parseWorkspace(raw,"debian")
+  const expected=[{program:"firefox"},{program:"galculator"}]
+  assert.deepEqual(clean.windows.map(w=>w.data),expected)
+  assert.deepEqual(syncPayload(clean,true).windows.map(w=>w.data),expected)
+})

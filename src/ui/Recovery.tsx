@@ -15,7 +15,7 @@ export function RecoveryOptions(){
   return <fieldset className="flex flex-col gap-2" id="dusk-recovery">
     <legend className="mb-1.5 text-[11.5px] text-faint">Desktop recovery</legend>
     <label className="inline-flex items-center gap-2"><input type="checkbox" checked={status.enabled} onChange={()=>void change()}/>Reopen windows after refresh</label>
-    <small className="text-[11.5px] text-faint">Restores folders, app windows, layout and unsaved text. Terminal tabs reopen with fresh shells. Suspend Linux to preserve live processes.</small>
+    <small className="text-[11.5px] text-faint">Restores folders, app windows, layout and unsaved text. Choose Reopen to restart a graphical Linux app. Shell tabs start fresh. Suspend Linux to preserve live processes.</small>
     <small className="text-[11.5px] text-muted" role="status">{message}</small>
     <div className="flex flex-wrap gap-2">
       <button type="button" className="rounded-md bg-ink/10 px-3 py-1.5 text-xs hover:bg-ink/20" disabled={!status.ready||!status.enabled||status.place==="temporary"} onClick={()=>void saveWorkspace().then(()=>KW.sync?.()).then(ok=>KW.ui?.toast(ok?"Linux disk synced.":"Could not confirm the disk save."))}>Save now</button>

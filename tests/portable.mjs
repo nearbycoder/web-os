@@ -108,8 +108,11 @@ try{
  await p.goto(base+"?distro=alpine")
  await running()
  assert.match((await shell("cat /etc/alpine-release")).stdout,/^3\.24/)
+ versionChanged=false
  await c.setOffline(false)
- await settings()
+ await p.getByRole("button",{name:"Review update",exact:true}).click()
+ await p.locator("#dusk-offline").waitFor()
+ console.log("The saved desktop offered an update when it reconnected")
  await p.locator("#remove-offline").click()
  await p.getByRole("button",{name:"Save for offline use"}).waitFor()
  console.log("Offline Alpine boot and removal passed")

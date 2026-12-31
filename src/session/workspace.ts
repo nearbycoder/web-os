@@ -5,10 +5,14 @@ import { KW } from "@uk/kw.ts"
 import { wm, wm$, desktop, type WmWindow } from "@uk/wm.ts"
 import { apps$, openSection, SECTION_APP } from "@uk/sysapps.ts"
 import { isStopped, ui$, type Tab } from "@uk/store.ts"
-import { CONSOLE_WIN, termTabs$, termWindow } from "@uk/termtabs.ts"
+import { CONSOLE_WIN, findTerm, termTabs$, termWindow } from "@uk/termtabs.ts"
+import { APPS } from "@uk/apps/index.ts"
+import { isPageApp } from "@uk/apps/types.ts"
+import { WAYLAND } from "@uk/appwindows.ts"
 import { browserNav, openPreview, PREVIEW_WIN } from "@uk/preview.ts"
 import { store } from "@uk/prefs.ts"
 import { content, changed } from "./content.ts"
+import { watchOfflineUpdates } from "../machine/bootCache.ts"
 import { clearCache, readCache, writeCache } from "./cache.ts"
 import { hasDraft, kinds, MAX_DESKTOP, MAX_WINDOWS, type Content, type Kind, type SavedWindow, type Workspace } from "./model.ts"
 
@@ -39,13 +43,26 @@ const guest=()=>KW.config.guest
 const persist=()=>!!ui$().get().disk?.saved&&!KW.config.root&&!!KW.config.distro
 export function currentWorkspace(){return current}
 
-function capture(w:WmWindow):SavedWindow|null {
+function frameOf(w:WmWindow){
+  const {x,y,w:width,h,snap,minimized:min,maximized:max}=w
+  return {x,y,w:width,h,min,max,snap}
+}
+
+function capture(w:WmWindow,programs:Map<string,string>):SavedWindow|null {
   let app=w.appId as Kind
   let data:Content=content.get(w.id)??{}
   const term=termWindow(w.id)
   if(term){
+    // A live graphical app owns its launcher log tab. Reopen that tab only
+    // when the user restarts the app, so reloads don't accumulate shells.
+    const tabs=term.tabs.filter(n=>!n||!programs.has(findTerm(n)?.name??""))
+    if(!tabs.length)return null
     app="terminal"
-    data={tabs:term.tabs.length,tab:term.tabs.indexOf(term.active),console:w.id===CONSOLE_WIN}
+    data={tabs:tabs.length,tab:Math.max(0,tabs.indexOf(term.active)),console:w.id===CONSOLE_WIN}
+  }else if(w.appId===WAYLAND||app==="linux"){
+    if(programs.get(w.meta.id)!==w.id)return null
+    app="linux"
+    data={program:w.meta.id}
   }else if(w.id===PREVIEW_WIN){
     const nav=browserNav(w.id)
     app="browser"
@@ -53,14 +70,24 @@ function capture(w:WmWindow):SavedWindow|null {
   }else if(app==="settings"||app==="system"){
     data={section:apps$.get()[app]}
   }else if(!kinds.includes(app))return null
-  const {x,y,w:width,h,snap,minimized:min,maximized:max}=w
-  return {app,data,frame:{x,y,w:width,h,min,max,snap}}
+  return {app,data,frame:frameOf(w)}
 }
 
 function snapshot(){
-  const windows=wm$.get().order.flatMap(id=>{
+  const {order}=wm$.get()
+  // One launch per recognized App Center application. Window titles can
+  // contain file paths or URLs. Keep only the catalog ID and geometry.
+  const programs=new Map<string,string>()
+  for(const id of order){
     const w=wm.get(id)
-    const win=w&&capture(w)
+    if(w?.appId==="linux")programs.set(w.meta.id,id)
+    if(w?.appId!==WAYLAND)continue
+    if(!termTabs$.get().terms.some(t=>t.n!==0&&t.name===w.meta.id))continue
+    if(APPS.some(a=>a.id===w.meta.id&&!a.hidden&&!isPageApp(a)&&a.needs?.wayland))programs.set(w.meta.id,id)
+  }
+  const windows=order.flatMap(id=>{
+    const w=wm.get(id)
+    const win=w&&capture(w,programs)
     return win?[win]:[]
   }).slice(-MAX_WINDOWS)
   const pins=desktop.pins.state$.get().ids.slice()
@@ -148,6 +175,13 @@ async function reopen(w:SavedWindow,resumed:boolean,termIndex:number){
   const d=w.data
   switch(w.app){
     case "terminal":return terminal(d,resumed,termIndex)
+    case "linux":{
+      const app=APPS.find(a=>a.id===d.program&&!a.hidden)
+      if(!app||isPageApp(app)||!app.needs?.wayland)return
+      if(resumed&&termTabs$.get().terms.some(t=>t.name===app.id))return
+      const {offerReopen}=await import("../apps/LinuxRecovery")
+      return offerReopen(app,(real,prompt)=>arrange(real,{...w,frame:frameOf(prompt)}))
+    }
     case "files":(await import("../apps/Files")).openFiles(d.folder?.path,d.folder);break
     case "editor":return (await import("../apps/Editor")).openEditor(d.document?.path,d.document?.folder,d.document)
     case "web":(await import("../apps/Browser")).openBrowser(d.browser);break
@@ -223,6 +257,9 @@ export async function replaceWorkspace(w:Workspace,before:()=>void){
   location.reload()
 }
 export async function startWorkspace(resumed:boolean){
+  watchOfflineUpdates(()=>KW.ui?.toast("An update is available for your offline desktop.",{
+    action:"Review update",run:()=>openSection("storage"),ms:15000,
+  }))
   if(!persist()){
     set({ready:true,place:"temporary"})
     if(KW.config.distro&&!KW.config.root)KW.ui?.toast("Temporary desktop. If this disk is open in another tab, close that tab and reload before working.",{action:"Storage",run:()=>openSection("storage"),ms:20000})

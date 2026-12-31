@@ -90,7 +90,7 @@ function Guide({topic}:{topic:number}) {
       <Action label="Remote Access" run={()=>openApp("access")}/>
       <h3>Continue on another device</h3>
       <p>Run Dusk Connect with Tailscale on a computer you own. In Remote Access, choose that computer on both devices and use the same Linux distribution. Turn on draft sharing on both if you want unsaved text to follow you. Review changes before replacing a desktop.</p>
-      <p>Settings → Session keeps a local copy for refreshes and offline starts. Each device keeps its own disk, browser history and logins. Suspend Linux to resume running processes on this device.</p>
+      <p>Settings → Session keeps a local copy for refreshes and offline starts. Each device keeps its own disk, browser history and logins. Choose <b>Reopen</b> in a restored Linux app window to launch a fresh copy. Suspend Linux to resume running processes on this device.</p>
       <Action label="Desktop recovery" run={()=>openSection("session")}/>
       <h3>On shared devices</h3>
       <p>The Tailscale identity stays in this browser profile. Use Forget device in Remote Access to remove it. Only run Dusk on an origin and device you trust.</p>

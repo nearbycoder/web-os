@@ -73,6 +73,26 @@ export function removeCopy() {
     await clean()
   })
 }
+// A pinned offline release can otherwise hide every subsequent deployment.
+// Check only the small manifest. Never switch boot files beneath a running VM.
+export function watchOfflineUpdates(notify:()=>void){
+  let checking=false,shown=false
+  async function check(){
+    if(!navigator.onLine||checking||shown)return
+    checking=true
+    try{
+      const copy=await offlineCopy()
+      if(copy&&await updateAvailable(copy,AbortSignal.timeout(9000))&&(await offlineCopy())?.name===copy.name){
+        shown=true
+        window.removeEventListener("online",check)
+        notify()
+      }
+    }catch{/* The cached desktop works without a connection. */}
+    finally{checking=false}
+  }
+  window.addEventListener("online",check)
+  window.setTimeout(check,2400)
+}
 export async function updateAvailable(copy:OfflineCopy,signal:AbortSignal){
   const res=await fetch(pointer,{cache:"no-store",signal,redirect:"error"})
   if(!res.ok)return false

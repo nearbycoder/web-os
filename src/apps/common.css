@@ -68,3 +68,10 @@
   .ds-button {min-height:34px}
   .ds-side button {min-height:40px}
 }
+
+.ds-reopen {display:flex;padding:20px;flex:1}
+.ds-reopen section {margin:auto;text-align:center;max-width:345px}
+.ds-reopen section>svg {margin:0 auto 8px}
+.ds-reopen h2 {font-size:17px;font-weight:600}
+.ds-reopen p {margin:8px 0 16px;line-height:1.55;color:var(--ds-soft);text-wrap:balance}
+.ds-reopen .ds-row {justify-content:center}

@@ -3,7 +3,7 @@ import { HOME } from "../machine/paths.ts"
 
 // A narrow data format shared by the browser cache and private sync service.
 // No shell commands, launch arguments, DOM, cookies, Tailscale keys or callbacks.
-export const kinds=["terminal","files","web","packages","access","editor","blood","guide","system","settings","browser","switchblade"] as const
+export const kinds=["terminal","files","web","packages","access","editor","blood","guide","system","settings","browser","switchblade","linux"] as const
 export type Kind=typeof kinds[number]
 export type Snap="left"|"right"|"tl"|"tr"|"bl"|"br"
 export type Folder={path:string;grid:boolean;hidden:boolean;sort:"name"|"size"|"modified"}
@@ -13,7 +13,7 @@ export type LauncherView={
   page:"search"|"plugins"|"edit";query?:string;source?:string;editing?:string;module?:"pick"|"removed"
 }
 export type Content={
-  launcher?:LauncherView
+  launcher?:LauncherView;program?:string
   folder?:Folder;document?:DocumentView;browser?:BrowserView;section?:string;query?:string;topic?:number
   tabs?:number;tab?:number;console?:boolean;port?:number;path?:string;running?:boolean
 }
@@ -48,6 +48,7 @@ function browserPage(p:unknown):Page {
 }
 function cleanData(app:Kind,value:unknown):Content {
   const d=isRecord(value)?value:{}
+  if(app==="linux"&&typeof d.program==="string"&&/^[a-z0-9][a-z0-9_-]{0,47}$/.test(d.program))return {program:d.program}
   if(app==="files"&&isRecord(d.folder)){
     const f=d.folder
     return {folder:{path:path(f.path)||HOME,grid:f.grid!==false,hidden:f.hidden===true,sort:f.sort==="size"||f.sort==="modified"?f.sort:"name"}}
@@ -93,8 +94,10 @@ export function parseWorkspace(input:unknown,guest:string):Workspace|null {
     if(!isRecord(win)||!member(win.app,kinds)||!isRecord(win.frame))continue
     const f=win.frame
     const app=win.app
-    if(app!=="editor"&&app!=="terminal"&&windows.some(w=>w.app===app))continue
     const data=cleanData(app,win.data)
+    if(app==="linux"){
+      if(!data.program||windows.some(w=>w.app==="linux"&&w.data.program===data.program))continue
+    }else if(app!=="editor"&&app!=="terminal"&&windows.some(w=>w.app===app))continue
     if(app==="terminal"){
       if(data.console&&hasConsole)continue
       if(data.console)hasConsole=true
