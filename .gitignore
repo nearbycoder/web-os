@@ -1,0 +1,15 @@
+.work/
+node_modules/
+dist/
+public/os/
+test-results/
+playwright-report/
+*.log
+*.tsbuildinfo
+*.local
+.DS_Store
+
+.vercel/
+.env
+.env.*
+artifacts/
