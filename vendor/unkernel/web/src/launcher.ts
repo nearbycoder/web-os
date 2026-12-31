@@ -543,7 +543,7 @@ async function prepare(vm: KernelHandle, d: TerminalApp, dir: string, ctl: Insta
 // when Ctrl-C stops run.sh.
 const WRAP_SH = `trap : INT
 printf '\\033[90m$ cd %s && ./run.sh\\033[0m\\n' "$2"
-cd && cd "$1" && if [ -n "$4" ]; then firefox-esr --new-tab "$4"; else ./run.sh; fi
+cd && cd "$1" && if [ -n "$4" ]; then ./run.sh --new-tab "$4"; else ./run.sh; fi
 s=$?
 [ "$3" = close ] && [ "$s" = 0 ] && exit 0
 printf '\\033[90m[run.sh ended (status %s); ./run.sh runs it again]\\033[0m\\n' "$s"
@@ -603,11 +603,27 @@ export async function launch(d: AppDef, browserUrl?: string): Promise<void> {
 	if (!KW.windows || !vm) { ui.toast("The system is not running yet"); return; }
 	const open = appTerminal(d);
 	if (open && url) {
-		// Firefox sends this to its existing window if that profile is running.
-		await KW.windows.open({file:"/bin/sh", args:["-lc",'exec firefox-esr --new-tab "$1"', "sh",url], name:"firefox-link"});
+		// Let the existing profile handle the URL over its private D-Bus
+		// session without spawning a second window or terminal tab.
+		const browser = wm.list().find((w) => w.appId === "wayland" && w.meta.id === d.id);
+		if (!browser) {
+			selectTerminal(open.n);
+			ui.toast("Wait for the Firefox window before opening another link.");
+			return;
+		}
+		wm.focus(browser.id);
+		const result = await vm.exec("/bin/sh", ["-lc", 'exec "$HOME/.apps/firefox/browser.sh" open "$1"', "firefox", url], {
+			signal: AbortSignal.timeout(30000),
+		});
+		if (result.exitCode) ui.toast("Firefox could not open the link. Try opening it in the Firefox address bar.");
 		return;
 	}
-	if (open) return selectTerminal(open.n);
+	if (open) {
+		const win = wm.list().find((w) => w.appId === "wayland" && w.meta.id === d.id);
+		if (win) wm.focus(win.id);
+		else selectTerminal(open.n);
+		return;
+	}
 	if (showInstaller(d.id)) return;
 	if (starting.has(d.id)) return;
 	// Held (paused, suspended in the background), the guest answers nothing until it goes on.

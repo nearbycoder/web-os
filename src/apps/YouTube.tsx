@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { ArrowRight, ExternalLink, Play } from "lucide-react"
-import { address } from "../machine/navigation"
-import { youtubeTarget } from "../machine/youtube"
+import { ArrowRight, ExternalLink, Play, Search } from "lucide-react"
+import { youtubeInput } from "../machine/youtube"
 
 function Player({src}:{src:string}){
   const frame=useRef<HTMLIFrameElement>(null)
@@ -21,39 +20,48 @@ function Player({src}:{src:string}){
     referrerPolicy="strict-origin-when-cross-origin"/>
 }
 
-export function YouTube({url,player,canEmbed,go,firefox}:{url:string;player:string|null;canEmbed:boolean;go:(url:string)=>void;firefox:ReactNode}){
+type Props={
+  url:string;player:string|null;canEmbed:boolean;go:(url:string)=>void;firefox:ReactNode
+  fullInDusk:boolean;openFull:(url:string)=>void;busy:boolean
+}
+export function YouTube({url,player,canEmbed,go,firefox,fullInDusk,openFull,busy}:Props){
   const [link,setLink]=useState("")
   const [error,setError]=useState("")
-  const open=<a href={url} target="_blank" rel="noopener noreferrer" className="ds-button primary">Open YouTube <ExternalLink/></a>
+  const target=youtubeInput(link)
+  const search=target?.kind==="search"
+  const open=<a href={url} target="_blank" rel="noopener noreferrer" title="Open the full site in a new tab" className={"ds-button"+(fullInDusk?"":" primary")}>Open YouTube <ExternalLink/></a>
+  const actions=<div className="ds-row">{fullInDusk?<>{firefox}{open}</>:<>{open}{firefox}</>}</div>
   if(player&&canEmbed)return <div className="ds-scroll web-player">
     <Player src={player}/>
     <div className="ds-bar web-frame-note">
       <span>Video unavailable or sign-in required? Open the full site.</span>
-      <div className="ds-row">{firefox}{open}</div>
+      {actions}
     </div>
   </div>
   return <div className="ds-scroll web-youtube">
     <section>
       <div className="web-video-logo"><Play fill="currentColor"/></div>
       <h2>YouTube</h2>
-      <p>{player?"This browser can’t run the embedded player in Dusk.":"YouTube only lets other sites embed videos and playlists. Open the full site to browse, search or sign in."}</p>
-      <div className="ds-row">{open}{firefox}</div>
-      {canEmbed&&<form onSubmit={e=>{
+      <p>{!canEmbed&&player?"This browser can’t run the embedded player in Dusk. ":
+        canEmbed?"Paste a video link to watch here. ":""}{fullInDusk?
+        "Use Linux Firefox to browse the full site inside Dusk.":"To browse the full site inside Dusk, connect Debian to the internet and use Linux Firefox."}</p>
+      {actions}
+      <form onSubmit={e=>{
         e.preventDefault()
-        try{
-          const p=address(link)
-          if(p.kind==="site"&&youtubeTarget(p.url)?.player){go(p.url);return}
-        }catch{/* Show one useful error below. */}
-        setError("Paste a YouTube video, Short, live stream or playlist link.")
+        if(!target){setError("Enter a search or a YouTube video, Short, live stream or playlist link.");return}
+        if(target.kind==="video"&&canEmbed)go(target.url)
+        else openFull(target.url)
       }}>
-        <label htmlFor="web-video-link">Watch inside Dusk</label>
+        <label htmlFor="web-video-link">{canEmbed?"Watch inside Dusk":"Find a video"}</label>
         <div className="ds-row">
-          <input id="web-video-link" className="ds-input" inputMode="url" autoComplete="off" spellCheck={false} autoCapitalize="off"
-            placeholder="Paste a YouTube video or playlist link" value={link} onChange={e=>{setLink(e.target.value);setError("")}}/>
-          <button className="ds-button" aria-label="Load player" disabled={!link.trim()}>Watch <ArrowRight/></button>
+          <input id="web-video-link" className="ds-input" enterKeyHint={search?"search":"go"} autoComplete="off" spellCheck={false} autoCapitalize="off" maxLength={4096}
+            placeholder="Search or paste a link" value={link} onChange={e=>{setLink(e.target.value);setError("")}}/>
+          <button className="ds-button" aria-label={search?"Search YouTube":canEmbed?"Load player":"Open video"} disabled={!link.trim()||busy}>
+            {search?<><Search/>Search</>:<>{canEmbed?"Watch":"Open"} <ArrowRight/></>}
+          </button>
         </div>
-        {error&&<small role="alert">{error}</small>}
-      </form>}
+        {error?<small role="alert">{error}</small>:<small>{canEmbed?"Searches":"Searches and videos"} open {fullInDusk?"in Linux Firefox.":"in a new tab."}</small>}
+      </form>
     </section>
   </div>
 }

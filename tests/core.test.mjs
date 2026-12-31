@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { gzipSync } from "node:zlib"
 import { generateKeyPairSync } from "node:crypto"
-import { youtubeTarget } from "../src/machine/youtube.ts"
+import { youtubeInput, youtubeTarget } from "../src/machine/youtube.ts"
 import { address } from "../src/machine/navigation.ts"
 import { resolvePath, parseListing, validateName, HOME } from "../src/machine/paths.ts"
 import { publicKey, tailnetAddress } from "../src/machine/remote.ts"
@@ -164,4 +164,14 @@ test("YouTube links use only the fixed player origin and explicit supported fiel
   assert.equal(youtubeTarget("https://www.youtube.com/playlist?list=PL00123456789").player,"https://www.youtube-nocookie.com/embed/videoseries?list=PL00123456789&playsinline=1")
   for(const u of ["/","/watch?v=too-short","/channel/000","/search?q=hello","/watch?v=hello%2Fworld","/embed/videoseries"])assert.equal(youtubeTarget("https://youtube.com"+u).player,null)
   for(const u of ["https://youtube.com.example.org/","https://youtube.com:444/","https://youtube.com@evil.example","https://login@youtube.com/","https://evil.youtu.be/","javascript:alert(0)"])assert.equal(youtubeTarget(u),null)
+})
+
+test("YouTube search accepts text and supported links without searching for credentials or other URLs",()=>{
+  const search=youtubeInput("  linux desktop & files #1  ")
+  assert.equal(search.kind,"search")
+  assert.equal(search.url,"https://www.youtube.com/results?search_query=linux+desktop+%26+files+%231")
+  const video=youtubeInput("youtu.be/jNQXAC9IVRw?t=5")
+  assert.deepEqual(video,{kind:"video",url:"https://youtu.be/jNQXAC9IVRw?t=5"})
+  for(const text of ["  ","javascript:alert(1)","ftp://youtube.com/","localhost:3000","http://user:secret@example.com/","youtube.com.example.org/watch?v=jNQXAC9IVRw","https://example.org?a=token","//example.org/","text https://example.org/","a".repeat(513)])
+    assert.equal(youtubeInput(text),null)
 })

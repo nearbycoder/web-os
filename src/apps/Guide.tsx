@@ -101,7 +101,7 @@ function Guide({topic}:{topic:number}) {
       <p>A selected Tailscale exit node takes priority for the main machine. You can also configure a Wisp proxy in Network. Network providers can see destinations and unencrypted traffic. Use secure protocols and servers you trust.</p>
       <div className="ds-row"><Action label="Remote Access" run={()=>openApp("access")}/><Action label="Network settings" run={()=>openSection("network")}/></div>
       <h3>YouTube and full websites</h3>
-      <p>Paste a video or playlist link into Browser to watch here where supported. Some sites only open in a full browser. Try <b>Open YouTube</b> for a device tab. For the full site inside Dusk, select Debian, set up Linux internet in Remote Access and choose <b>Open in Linux Firefox</b>.</p>
+      <p>Choose <b>Browser → YouTube</b> and search by title. Searches open in Linux Firefox when Debian has web access, or in a device tab. Paste a video or playlist link to watch here where supported. Some sites only open in a full browser. Try <b>Open YouTube</b> for a device tab. For the full site inside Dusk, select Debian, set up Linux internet in Remote Access and choose <b>Open in Linux Firefox</b>.</p>
       <p>You can set Firefox to open full sites and web searches from the start page. The embedded player and device tabs use your device’s connection. Linux Firefox uses the configured Linux route.</p>
       <Action label="Browser" run={()=>openApp("web")}/>
       <h3>Preview a local website</h3>
