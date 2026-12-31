@@ -73,6 +73,34 @@ export function removeCopy() {
     await clean()
   })
 }
+export async function updateAvailable(copy:OfflineCopy,signal:AbortSignal){
+  const res=await fetch(pointer,{cache:"no-store",signal,redirect:"error"})
+  if(!res.ok)return false
+  const {version}=await res.json()
+  return typeof version==="string"&&/^[0-9a-f]{64}$/.test(version)&&version!==copy.version
+}
+async function verified(res:Response,f:FileInfo) {
+  const data=await res.arrayBuffer()
+  if(data.byteLength!==f.size)return
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),n=>n.toString(16).padStart(2,"0")).join("")
+  return hash===f.hash?data:undefined
+}
+async function getFile(f:FileInfo,signal:AbortSignal,active?:string){
+  // Reuse saved disk images only after hashing their actual bytes against
+  // the new manifest. A missing or damaged entry gets a fresh download.
+  if(active&&active.startsWith(prefix)&&f.url.startsWith("/os/")){
+    const cached=await caches.match(f.url,{cacheName:active,ignoreVary:true}).catch(()=>undefined)
+    if(cached?.ok){
+      const data=await verified(cached,f).catch(()=>undefined)
+      if(data)return {data,headers:new Headers(cached.headers)}
+    }
+  }
+  const res=await fetch(f.url+"?dusk-download=1",{cache:"no-cache",signal,redirect:"error"})
+  if(!res.ok)throw Error("Could not download "+f.url)
+  const data=await verified(res,f)
+  if(!data)throw Error("Verification failed for "+f.url+". Check that the host serves unmodified files.")
+  return {data,headers:new Headers(res.headers)}
+}
 export function installCopy(progress:(n:Progress)=>void, signal:AbortSignal) {
   return exclusive(async()=>{
     if(import.meta.env.DEV)throw Error("Offline copies are available in production builds.")
@@ -86,19 +114,16 @@ export function installCopy(progress:(n:Progress)=>void, signal:AbortSignal) {
     ))throw Error("Invalid offline manifest.")
     const total=files.reduce((n,f)=>n+f.size,0)
     const name=prefix+crypto.randomUUID()
-    await clean((await offlineCopy())?.name)
+    const active=(await offlineCopy())?.name
+    await clean(active)
     const cache=await caches.open(name)
     try {
       let bytes=0
       progress({bytes,total})
       for(const f of files) {
         signal.throwIfAborted()
-        const res=await fetch(f.url+"?dusk-download=1",{cache:"no-cache",signal,redirect:"error"})
-        if(!res.ok)throw Error("Could not download "+f.url)
-        const data=await res.arrayBuffer()
-        const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),n=>n.toString(16).padStart(2,"0")).join("")
-        if(data.byteLength!==f.size||hash!==f.hash) throw Error("Verification failed for "+f.url+". Check that the host serves unmodified files.")
-        const headers=new Headers(res.headers)
+        const {data,headers}=await getFile(f,signal,active)
+        signal.throwIfAborted()
         headers.delete("content-encoding")
         headers.delete("vary")
         headers.set("content-length",String(data.byteLength))

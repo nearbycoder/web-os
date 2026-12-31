@@ -10,7 +10,7 @@ import { browserNav, openPreview, PREVIEW_WIN } from "@uk/preview.ts"
 import { store } from "@uk/prefs.ts"
 import { content, changed } from "./content.ts"
 import { clearCache, readCache, writeCache } from "./cache.ts"
-import { kinds, MAX_DESKTOP, MAX_WINDOWS, type Content, type Kind, type SavedWindow, type Workspace } from "./model.ts"
+import { hasDraft, kinds, MAX_DESKTOP, MAX_WINDOWS, type Content, type Kind, type SavedWindow, type Workspace } from "./model.ts"
 
 const statusEvent="dusk-recovery-status"
 export const sessionEvent="dusk-workspace-saved"
@@ -153,6 +153,7 @@ async function reopen(w:SavedWindow,resumed:boolean,termIndex:number){
     case "web":(await import("../apps/Browser")).openBrowser(d.browser);break
     case "packages":(await import("../apps/Packages")).openPackages(d.section,d.query);break
     case "access":(await import("../apps/Access")).openAccess();break
+    case "switchblade":(await import("../apps/Switchblade")).openSwitchblade(d.launcher?{page:"restore",view:d.launcher}:undefined);break
     case "guide":(await import("../apps/Guide")).openGuide(d.topic);break
     case "blood":(await import("../apps/Blood")).openBlood(undefined,!!d.running);break
     case "browser":
@@ -209,7 +210,7 @@ function preferences(saved:Workspace){
 export async function replaceWorkspace(w:Workspace,before:()=>void){
   if(!status.enabled||!status.ready||!persist())throw Error("The desktop cannot be restored on this disk.")
   // Never allow a remote restore to throw away a dirty local document.
-  if([...content.values()].some(v=>v.document?.draft!==undefined))throw Error("Save or close your local drafts before opening the tailnet desktop.")
+  if([...content.values()].some(hasDraft))throw Error("Save or close your local drafts before opening the tailnet desktop.")
   if(wm.get("app-blood")&&content.get("app-blood")?.running)throw Error("Stop Bloody Kernel before changing desktops.")
   if(await KW.beforeReboot?.()===false)throw Error("Linux could not finish its disk save.")
   suspended=true

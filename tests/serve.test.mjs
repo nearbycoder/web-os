@@ -39,5 +39,11 @@ test("the static host isolates documents and confines reads to published files",
   assert.equal((await get("disk.erofs",{headers:{"if-match":'"old"'}})).status,412)
   assert.equal((await get("disk.erofs",{headers:{"if-none-match":bytes.headers.get("etag")}})).status,304)
   assert.equal((await get("disk.erofs",{method:"POST"})).status,405)
+  const same={headers:{range:"bytes=1-2","if-match":bytes.headers.get("etag")}}
+  await rm(join(site,"disk.erofs"))
+  await writeFile(join(site,"disk.erofs"),"0123456789")
+  assert.equal((await get("disk.erofs",same)).status,206,"a new deployment of identical bytes must keep live guests working")
+  await writeFile(join(site,"disk.erofs"),"9876543210")
+  assert.equal((await get("disk.erofs",same)).status,412,"never mix different disk images of the same size")
   for(const path of ["missing","outside",".env","%2e%2e%2foutside","%00","%zz"])assert(!(await get(path)).ok)
 })

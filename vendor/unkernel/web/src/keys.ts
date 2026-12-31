@@ -83,7 +83,7 @@ export const CHORD = "Ctrl-Shift";
 export type CommandId =
 	| "console" | "new-tab" | "new-window" | "close-tab"
 	| "system" | "settings" | "storage" | "env" | "log" | "errors" | "keys"
-	| "display" | "wayland" | "launcher" | "preview" | "copy" | "reboot" | "suspend" | "about"
+	| "display" | "wayland" | "switchblade" | "launcher" | "preview" | "copy" | "reboot" | "suspend" | "about"
 	| "snap-left" | "snap-right" | "snap-up" | "snap-down";
 
 /**
@@ -129,6 +129,7 @@ const PAGE: Command[] = [
 		if (ui$().get().wayland.attached || waylandFocused()) toggleWayland();
 		else KW.ui!.toast("No Wayland app runs: wland CMD in a terminal starts one (the launcher's foot)");
 	} },
+	{ id: "switchblade", group: "app", keys: ["b"], combos: ["Alt+Space", "Ctrl+Space"], label: "Switchblade search and plugins", brief: "search", run: () => { void import("@dusk/apps/Switchblade.tsx").then(m => m.toggleSwitchblade()); } },
 	{ id: "launcher", group: "app", keys: ["o"], combos: APPLE ? ["Meta+KeyK", "Ctrl+Shift+KeyO"] : ["Ctrl+Shift+KeyO"], label: "Apps: the launcher (again closes it)", brief: "apps", run: () => toggleLauncher() },
 	{ id: "preview", group: "app", keys: ["p"], label: "Browser: a web server in the guest (the last port, or 8000; in front, minimizes it)", brief: "browser", run: () => togglePreview() },
 	{ id: "copy", group: "app", keys: ["y"], label: "Copy diagnostics", brief: "copy", run: () => KW.ui!.copyDiagnostics() },

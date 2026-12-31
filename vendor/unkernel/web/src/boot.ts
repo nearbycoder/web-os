@@ -60,7 +60,7 @@ import { cameraIn, micIn, soundOut } from "./media.ts";
 import {
 	BootError, ConsoleRouter, KernelInstance, SnapshotCommitError, WorkerKernel, bundledBoot, createKernel,dataDiskInfo, fenceDataDisk, loadKernelModule, openDistroDisk, opfsAvailable, serveWasiPrograms, snapshotDiskMismatch,
 	type BlockDevice, type DataDiskBackend, type DistroDisk, type BootProgress, type DiskSpec, type DiskState, type DownloadProgress, type Kernel, type KernelHandle, type KernelSnapshot, type SnapshotHoldDecision,
-	type CameraColour, type GlStats, type VirglTotals,
+	type CameraColour, type GlStats, type VirglTotals, type HostCommandContext,
 } from "./sdk.ts";
 
 /** The virtio-gpu device's 3D counters (vm.gl.stats.gpu). */
@@ -1889,7 +1889,18 @@ export function start(): void {
 				else setLive(" .... ", "Starting Linux");
 			}
 		};
+		// Link all three commands in one operation. The SDK waits for this
+		// before servicing the first exec() on a cold or resumed desktop.
+		const openUrl = openCommand({
+			ask: (q) => ui.ask(q), dismiss: () => ui.answer(false), previewSupported,
+			preview: (port, path) => { openPreview(port, path); },
+			tab: (url) => { window.open(url, "_blank", "noopener,noreferrer"); },
+		});
 		const common = {
+			commands: {
+				open: openUrl, "xdg-open": openUrl,
+				switchblade: async (ctx: HostCommandContext) => (await import("@dusk/switchblade/cli.ts")).switchblade(ctx),
+			},
 			cmdline: cfg.cmdline, memoryMiB: cfg.memMiB, memoryFallbackMiB: cfg.memFallbackMiB, jit: cfg.jit,
 			consoleSize: { cols: term.cols, rows: term.rows },
 			onOutput: consoleWrite, log, onProgress,
@@ -2047,17 +2058,6 @@ export function start(): void {
 		// Wayland apps (wayland.ts): wland's relay connects to vsock port 1023 when the guest's first Wayland app starts.
 		const stopWayland = attachWayland(vm, (l) => ui.hostLog(l));
 		KW.wayland = waylandApi;
-		// The guest's open and xdg-open (open.ts): its URLs, in the preview or a
-		// new tab once the user confirms. Added once the kernel runs rather than
-		// as createKernel's commands: spawn() and exec() (the windows, the demos)
-		// would wait for those, and fail if linking them failed.
-		const openUrl = openCommand({
-			ask: (q) => ui.ask(q), dismiss: () => ui.answer(false), previewSupported,
-			preview: (port, path) => { openPreview(port, path); },
-			tab: (url) => { window.open(url, "_blank", "noopener,noreferrer"); },
-		});
-		for (const name of ["open", "xdg-open"])
-			vm.addCommand(name, openUrl, { timeout: 120000 }).catch((e: Error) => ui.hostLog(`[host] the guest's ${name}: ${e.message}`));
 		checkReady();
 		const inst = local();
 		if (inst) {

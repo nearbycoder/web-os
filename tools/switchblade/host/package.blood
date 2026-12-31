@@ -1,0 +1,13 @@
+Package {
+    name: "dusk_web"
+    caps: [.Fs, .Net, .Process, .Env, .Stdio, .Tty, .Clock, .Random, .Scheduler]
+    ffi: .Some { value: Ffi {
+        symbols: ["score", "calculate", "describe_manifest", "check_module", "invoke_plugin", "update_plugin", "random_fill", "read_input", "write_output"]
+        common: Link { ld_flags: ["--allow-undefined","--export-memory"] }
+    } }
+    deps: [
+        Dep { name: "switchblade", allow_ffi: true, caps: [.Fs, .Net, .Process, .Env, .Stdio, .Tty, .Clock, .Random, .Scheduler] }
+        Dep { name: "plugin" }
+        Dep { name: "plugin.host" }
+    ]
+}

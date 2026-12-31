@@ -12,6 +12,7 @@ import { newTerminalWindow } from "@uk/terminals.ts"
 import { openApp, report } from "../apps/registry"
 import { markChanged } from "../session/content"
 import { Pixel } from "./Pixel"
+import { menuPins } from "../switchblade/menus"
 
 type Props={id:string;label:string;running:boolean;open:()=>void}
 const folder=(dir:string)=>()=>void import("../apps/Files").then(m=>m.openFiles("/home/user"+dir)).catch(report)
@@ -44,6 +45,10 @@ function extras(id:string,running:boolean):MenuEntry[]{
     case "settings":return [{label:"Wallpaper & themes",icon:<Palette/>,run:()=>openSection("desktop")},network,storage]
     case "blood":return [{label:"Linux files",icon:<Folder/>,run:()=>openApp("files")},storage]
     case "system":return [{label:"Kernel log",icon:<SquareTerminal/>,run:()=>openSection("log")},storage]
+    case "switchblade":return [
+      {label:"Manage plugins",icon:<Box/>,run:()=>void import("../apps/Switchblade").then(m=>m.openSwitchblade({page:"plugins"})).catch(report)},
+      {label:"Add a plugin",icon:<FilePlus2/>,run:()=>void import("../apps/Switchblade").then(m=>m.openSwitchblade({page:"add"})).catch(report)},
+    ]
     case "guide":return [{label:"Keyboard shortcuts",icon:<Settings2/>,run:()=>openSection("keys")}]
     case "install":return [storage]
     default:return []
@@ -82,6 +87,10 @@ export function Shortcut({id,label,open,running}:Props){
       {label:"Open",icon:<ArrowUpRight/>,run:open},
       ...extras(id,running),null,
     ]
+    const commands=menuPins().filter(p=>p.target===id)
+    for(const pin of commands)items.push({label:pin.title,icon:<Pixel id="switchblade" size={16}/>,disabled:!running,
+      run:()=>void import("../apps/Switchblade").then(m=>m.openSwitchblade({page:"command",pin})).catch(report)})
+    if(commands.length)items.push(null)
     if(target)items.push(isPinned(target)?
       {label:"Remove from Dock",icon:<PinOff/>,run:()=>unpin(target)}:
       {label:"Keep in Dock",icon:<Pin/>,run:()=>pin(target)})

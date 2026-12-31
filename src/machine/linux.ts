@@ -30,6 +30,7 @@ export function installHome(vm:KernelHandle) {
       })
     }
     await changes.catch(e=>console.warn("Node launcher",e))
+    void import("../switchblade/image").then(m=>m.installSwitchblade(vm)).catch(e=>console.warn("Switchblade setup",e))
     const pkg=KW.config.guest==="alpine"?"sudo apk add jq":"sudo apt-get install -y jq"
     const welcome=`Welcome to Dusk OS
 
@@ -41,6 +42,7 @@ Try these commands in Terminal
     uname -a
     cd ~/Projects
     ./hello.sh
+    switchblade calc "7 * 8"
     node --version
     npm ping
     npx --yes cowsay Hello
@@ -50,13 +52,16 @@ Try these commands in Terminal
 Open Browser to search the web or preview a guest server.
 Open App Center for graphical apps and package management.
 Use Home to edit files, upload them, or take a download with you.
+Open Switchblade with Alt+Space to search or add plugins.
 Right-click the dock to pin apps. The grid opens all applications.
 
 Your disk is local to this browser profile and website address.
 Back up your main disk in Settings → Storage. To back up Bloody Kernel,
 type exit in its shell, then choose Back up.
 
-Remote Access explains how to reach a running guest over Tailscale.
+Remote Access connects your guest to Tailscale. Choose your own computer
+running Dusk Connect for package downloads and desktop sync. Settings →
+Session controls offline recovery. Shell tabs reopen with fresh shells.
 The Dusk OS menu has the full guide, shortcuts and machine settings.
 `
     const r=await vm.exec("sh",["-c",`set -eu

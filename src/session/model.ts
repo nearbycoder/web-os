@@ -9,7 +9,11 @@ export type Snap="left"|"right"|"tl"|"tr"|"bl"|"br"
 export type Folder={path:string;grid:boolean;hidden:boolean;sort:"name"|"size"|"modified"}
 export type DocumentView={path:string;folder:string;draft?:string;original?:string;wrap:boolean;cursor:number;crlf?:boolean;copy?:boolean}
 export type BrowserView={pages:Page[];index:number;engine:Engine}
+export type LauncherView={
+  page:"search"|"plugins"|"edit";query?:string;source?:string;editing?:string;module?:"pick"|"removed"
+}
 export type Content={
+  launcher?:LauncherView
   folder?:Folder;document?:DocumentView;browser?:BrowserView;section?:string;query?:string;topic?:number
   tabs?:number;tab?:number;console?:boolean;port?:number;path?:string;running?:boolean
 }
@@ -62,6 +66,16 @@ function cleanData(app:Kind,value:unknown):Content {
     const b=d.browser
     const pages=Array.isArray(b.pages)&&b.pages.length?b.pages.slice(0,24).map(browserPage):[{kind:"home"} as const]
     return {browser:{pages,index:integer(b.index,0,pages.length-1,0),engine:member(b.engine,engines)?b.engine:"Web"}}
+  }
+  if(app==="switchblade"&&isRecord(d.launcher)){
+    const s=d.launcher
+    const v:LauncherView={page:s.page==="edit"||s.page==="plugins"?s.page:"search",query:small(s.query,230)}
+    if(v.page==="edit"){
+      if(typeof s.source==="string"&&s.source.length<=65536&&!s.source.includes("\0"))v.source=s.source
+      if(typeof s.editing==="string"&&/^[a-f0-9]{64}$/.test(s.editing))v.editing=s.editing
+      if(s.module==="pick"||s.module==="removed")v.module=s.module
+    }
+    return {launcher:v}
   }
   if(app==="packages")return {section:member(d.section,["all","installed","packages","run"] as const)?d.section:"discover",query:small(d.query,256)}
   if(app==="guide")return {topic:integer(d.topic,0,30,0)}
@@ -116,7 +130,7 @@ export function portable(workspace:Workspace,includeDrafts:boolean):Workspace{
       }
     }
     // Leave out page history, search terms, ports and URL parameters.
-    delete data.browser;delete data.query;delete data.port;delete data.path
+    delete data.launcher;delete data.browser;delete data.query;delete data.port;delete data.path
     if(w.app==="blood")data.running=false
     return {...w,data}
   })}
@@ -130,5 +144,8 @@ export function syncPayload(w:Workspace,includeDrafts:boolean){
   return portable(copy,includeDrafts)
 }
 export function hasDrafts(workspace:Workspace){
-  return workspace.windows.some(w=>w.data.document?.draft!==undefined)
+  return workspace.windows.some(w=>hasDraft(w.data))
+}
+export function hasDraft(data:Content){
+  return data.document?.draft!==undefined||data.launcher?.source!==undefined
 }

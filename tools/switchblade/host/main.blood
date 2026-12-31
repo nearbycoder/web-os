@@ -1,0 +1,248 @@
+namespace dusk_web
+
+shareable extern service Browser {
+    fn random(mut out: [u8]) -> u32 = "random_fill"
+    fn read(key: u32, mut out: [u8]) -> u32 = "read_input"
+    fn write(kind: u32, text: [u8]) = "write_output"
+}
+
+priv fn input(key: u32) -> str needs { Browser, Arena } {
+    let buf: [u8] = std.slice.new<u8>(if key == 2 { 65536 } else if key == 4 { 524288 } else { 1024 }, 0)
+    let n = Browser.read(key, mut buf).to_u64()
+    std.text.from_utf8_lossy(buf[0..n])
+}
+
+@export("score")
+fn score(file: u32) -> i64 {
+    provide { Browser, Arena } {
+        switchblade.dusk_score(input(0), input(1), file != 0)
+    }
+}
+
+@export("calculate")
+fn calculate() {
+    provide { Browser, Arena } {
+        Browser.write(0, switchblade.dusk_calculate(input(0)))
+    }
+}
+
+layer PluginEntropy: plugin.host.Entropy needs { Browser } {
+    fn bytes(count: u32) -> Vec<u8> {
+        let n = count.to_u64()
+        let out = Vec.filled<u8>(n, 0)
+        let dst: [u8] = out.items.slice_mut(0, n)
+        let _ = Browser.random(mut dst)
+        out
+    }
+}
+
+// The TOML, diagnostics and argument expansion all come from Switchblade.
+// Crossing the FFI one field at a time keeps control characters inert.
+@export("describe_manifest")
+fn describe_manifest(expand: u32) {
+    provide { Browser, Arena } {
+        let parsed = switchblade.dusk_parse(input(2))
+        if !parsed.ok {
+            for d in parsed.diagnostics {
+                if d.severity is .Error { Browser.write(1, switchblade.dusk_diagnostic(d)) }
+            }
+            return
+        }
+        let m = parsed.manifest
+        Browser.write(2, m.slug)
+        Browser.write(3, m.title)
+        Browser.write(4, m.subtitle)
+        if m.schema == 2 { Browser.write(5, "2") }
+        Browser.write(6, m.version)
+        Browser.write(7, m.wasm)
+        if m.wasm_grants.clipboard is .Write { Browser.write(8, "clipboard.write") }
+        if m.wasm_grants.notify { Browser.write(8, "notify") }
+        if m.wasm_grants.store { Browser.write(8, "store") }
+        if m.wasm_grants.clipboard is .ReadWrite || m.wasm_grants.http.len() > 0 ||
+            m.wasm_grants.secrets || m.wasm_grants.sensitive || m.wasm_grants.selection ||
+            m.wasm_grants.open_schemes.len() > 0 {
+            Browser.write(8, "unsupported")
+        }
+        if m.hooks.any() || m.widgets.len() > 0 { Browser.write(8, "background") }
+        let arg = input(1)
+        for cmd in m.commands {
+            Browser.write(10, cmd.name)
+            Browser.write(11, cmd.title)
+            Browser.write(12, cmd.subtitle)
+            if cmd.keyword.len() > 0 { Browser.write(13, cmd.keyword) }
+            for keyword in cmd.keywords { Browser.write(13, keyword) }
+            let name = if cmd.args.len() > 0 { cmd.args[0].name.clone() } else { "arg" }
+            let optional = cmd.args.len() > 0 && cmd.args[0].optional
+            if cmd.args.len() > 0 {
+                Browser.write(14, cmd.args[0].placeholder)
+                if optional { Browser.write(15, "optional") }
+            }
+            if cmd.url.len() > 0 {
+                let url = if expand != 0 { switchblade.dusk_url(cmd.url, arg, name) } else { cmd.url.clone() }
+                Browser.write(16, url)
+            }
+            if cmd.argv.len() > 0 {
+                let argv = if expand != 0 { switchblade.dusk_args(cmd.argv, arg, name, optional) } else { cmd.argv.clone() }
+                for a in argv { Browser.write(17, a) }
+            }
+            if cmd.wasm_no_view { Browser.write(18, "no-view") }
+            if cmd.wasm_inline { Browser.write(18, "inline") }
+            if cmd.applescript.len() > 0 || cmd.prompt.len() > 0 || cmd.cwd.len() > 0 || cmd.args.len() > 1 {
+                Browser.write(19, "platform")
+            }
+        }
+    }
+}
+
+@export("check_module")
+fn check_module() {
+    provide { Browser, Arena } {
+        let module_bytes: [u8] = std.slice.new<u8>(1048576, 0)
+        let size = Browser.read(3, mut module_bytes).to_u64()
+        if plugin.host.validate_wasm(module_bytes[0..size], 16) is .Err(reason) { Browser.write(1, reason) }
+    }
+}
+
+// Plugin effects and UI come back as inert fields. The browser draws the
+// controls itself, and only the user's explicit actions can copy output.
+priv fn actions(items: Vec<plugin.Action>) needs { Browser } {
+    for a in items {
+        Browser.write(40, a.id)
+        Browser.write(41, a.title)
+        if a.destructive { Browser.write(42, "danger") }
+        if !a.confirm.is_empty() { Browser.write(43, a.confirm) }
+    }
+}
+
+priv fn rows(items: Vec<plugin.ListItem>) needs { Browser } {
+    for item in items {
+        Browser.write(34, item.id)
+        Browser.write(35, item.title)
+        Browser.write(36, item.subtitle)
+        Browser.write(37, item.accessory)
+        Browser.write(38, item.detail_md)
+        for key in item.keywords { Browser.write(39, key) }
+        actions(item.actions)
+    }
+}
+
+priv fn render(view: plugin.View) needs { Browser } {
+    match view {
+        .None => ()
+        .List(list) => {
+            Browser.write(30, "list")
+            Browser.write(31, list.placeholder)
+            Browser.write(32, list.error)
+            if list.filter is .Host { Browser.write(44, "host") }
+            if list.empty is .Some(e) { Browser.write(45, e.title); Browser.write(46, e.message) }
+            actions(list.actions)
+            for section in list.sections {
+                Browser.write(33, section.title)
+                rows(section.items)
+            }
+        }
+        .Inline(list) => {
+            Browser.write(30, "inline")
+            rows(list.items)
+        }
+        .Grid(grid) => {
+            Browser.write(30, "grid")
+            Browser.write(31, grid.placeholder)
+            Browser.write(32, grid.error)
+            if grid.filter is .Host { Browser.write(44, "host") }
+            if grid.empty is .Some(e) { Browser.write(45, e.title); Browser.write(46, e.message) }
+            actions(grid.actions)
+            for item in grid.items {
+                Browser.write(34, item.id)
+                Browser.write(35, item.title)
+                Browser.write(36, item.subtitle)
+                for key in item.keywords { Browser.write(39, key) }
+                actions(item.actions)
+            }
+        }
+        .Detail(detail) => {
+            Browser.write(30, "detail")
+            Browser.write(31, detail.title)
+            Browser.write(32, detail.error)
+            Browser.write(47, detail.markdown)
+            actions(detail.actions)
+        }
+        .Widget(_) | .Form(_) => Browser.write(1, "This plugin uses a view that is unavailable in Dusk.")
+    }
+}
+
+priv fn display(mut inst: plugin.host.PluginInstance, outcome: plugin.host.TurnOutcome, now: i64) needs { Browser } {
+    for effect in outcome.effects {
+        match effect {
+            .ClipWrite { clip, .. } => Browser.write(20, clip.text)
+            .ClipPaste { clip, .. } => Browser.write(20, clip.text)
+            .Toast { message } => Browser.write(21, message)
+            .StoreDirty => Browser.write(22, inst.kv_text())
+            .ClosePanel => Browser.write(23, "close")
+            _ => Browser.write(1, "This plugin needs an unavailable host capability.")
+        }
+    }
+    match inst.render_view(plugin.SLOT_MAIN, now) {
+        .Ok(view) => render(view)
+        .Err(error) => Browser.write(1, error.reason)
+    }
+}
+
+// One instance lives only in a dedicated worker until its panel closes.
+@export("invoke_plugin")
+fn invoke_plugin(now: i64, mono: u64, inline: u32) -> u64 {
+    provide { Browser, Arena } { provide { PluginEntropy } {
+        let module_bytes: [u8] = std.slice.new<u8>(1048576, 0)
+        let size = Browser.read(3, mut module_bytes).to_u64()
+        let parsed = switchblade.dusk_parse(input(2))
+        if !parsed.ok { Browser.write(1, "Invalid manifest"); return 0 }
+        let m = parsed.manifest
+        let grants = plugin.Grants {
+            clipboard: if m.wasm_grants.clipboard is .Write { .Write } else { .None },
+            notify: m.wasm_grants.notify,
+            store: m.wasm_grants.store,
+        }
+        let ctx = plugin.InitContext {
+            trigger: if inline == 1 { .Inline { name: input(0) } } else { .Command { name: input(0), arg: input(1) } },
+            plugin: plugin.Info { slug: m.slug, version: m.version },
+            env: plugin.Env { platform: .Linux },
+            now_ms: now, mono_ms: mono,
+        }
+        let turn = plugin.host.TurnInput { now_ms: now, mono_ms: mono }
+        let kv = match plugin.host.PluginKv.decode_text(input(4), 131072) {
+            .Ok(value) => value
+            .Err(message) => { Browser.write(1, message); return 0 }
+        }
+        match plugin.host.PluginInstance.spawn(
+            module_bytes[0..size], grants,
+            plugin.host.Config { max_payload_bytes: 262144, max_call_depth: 256 },
+            kv, plugin.host.PluginKv.new(), ctx, turn,
+        ) {
+            .Err(error) => { Browser.write(1, error.reason); 0 }
+            .Ok((inst, outcome)) => {
+                display(mut inst, outcome, now)
+                std.hot.box_new<plugin.host.PluginInstance>(move inst)
+            }
+        }
+    } }
+}
+
+@export("update_plugin")
+fn update_plugin(handle: u64, kind: u32, now: i64, mono: u64) {
+    let inst = std.hot.box_take<plugin.host.PluginInstance>(handle)
+    defer std.hot.box_put<plugin.host.PluginInstance>(handle, move inst)
+    provide { Browser, Arena } { provide { PluginEntropy } {
+        let turn = plugin.host.TurnInput { now_ms: now, mono_ms: mono }
+        let event: plugin.Event = match kind {
+            1 => .Query { text: input(1), composing: false }
+            2 => .Action { id: input(0), item_id: input(1) }
+            3 => .Select { id: input(0) }
+            4 => .Back
+            _ => .Refresh { reason: .User }
+        }
+        match inst.send_event(event, turn) {
+            .Ok(outcome) => display(mut inst, outcome, now)
+            .Err(error) => Browser.write(1, error.reason)
+        }
+    } }
+}

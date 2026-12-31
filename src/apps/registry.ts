@@ -1,6 +1,6 @@
 import type { PageApp } from "@uk/apps/types.ts"
 import { KW } from "@uk/kw.ts"
-export type LocalApp = "files"|"web"|"packages"|"editor"|"access"|"blood"|"guide"
+export type LocalApp = "files"|"web"|"packages"|"editor"|"access"|"blood"|"guide"|"switchblade"
 const definitions: Record<LocalApp,[string,string,string,()=>Promise<void>]> = {
   web:["Browser","Visit websites, search npm and Wikipedia, or open a guest web server","🌐",async()=> (await import("./Browser")).openBrowser()],
   files:["Files","Browse the Linux filesystem, upload, download and run files","📁",async()=> (await import("./Files")).openFiles()],
@@ -8,6 +8,7 @@ const definitions: Record<LocalApp,[string,string,string,()=>Promise<void>]> = {
   editor:["Text Editor","Write text or code and save it in Linux","📝",async()=> { (await import("./Editor")).openEditor() }],
   access:["Remote Access","Tailscale, SSH and web services","⛶",async()=> (await import("./Access")).openAccess()],
   blood:["Bloody Kernel","Start the x86-64 machine with Alpine Linux tools","🩸",async()=> (await import("./Blood")).openBlood()],
+  switchblade:["Switchblade","Search apps and files, run commands and add plugins","⚡",async()=> (await import("./Switchblade")).openSwitchblade()],
   guide:["Dusk Guide","Using Dusk OS, saving files and connecting machines","📖",async()=> (await import("./Guide")).openGuide()],
 }
 export function report(error:unknown) {

@@ -1,6 +1,6 @@
 import { useWindowData } from "../session/content"
 import { useState, type ReactNode } from "react"
-import { AppWindow, BookOpen, Box, Cpu, Database, FolderOpen, Network, Search, Server, SquareTerminal } from "lucide-react"
+import { AppWindow, BookOpen, Box, Cpu, Database, FolderOpen, Network, Puzzle, Search, Server, SquareTerminal } from "lucide-react"
 import { openSection } from "@uk/sysapps.ts"
 import { newTerminalWindow } from "@uk/terminals.ts"
 import { useStore } from "@uk/store.ts"
@@ -122,9 +122,20 @@ function Guide({topic}:{topic:number}) {
         <a className="ds-button" target="_blank" rel="noopener noreferrer" href="/licenses.md">Licenses</a>
       </div>
     </>},
+    {title:"Switchblade",icon:Puzzle,tags:"search calculator plugin extensions shortcuts keyboard menu launcher command toml wasm",body:<>
+      <h2>Search with Switchblade</h2>
+      <p>Use the desktop icon, the magnifying glass in the top bar or <b>Alt+Space</b>. Type an app or a filename from Home. Use the arrow keys and Enter to open a result. Try <code>sqrt(49)</code>, <code>Flip a Coin</code> or <code>Generate UUIDs</code>.</p>
+      <Action label="Open Switchblade" run={()=>openApp("switchblade")}/>
+      <h3>Add your own commands</h3>
+      <p>Choose <b>Plugins → Add plugin</b>. Edit the sample or choose a Switchblade TOML file and its optional WebAssembly file. Review the commands and permissions before installing. Expand the plugin and choose an <b>Icon menu</b> to add a command to a right-click or long press.</p>
+      <p>Check each command before choosing <b>Run in Linux</b>. Programs can access your Linux files. Imported plugins, permissions and plugin drafts stay on this device. If you refresh during an import, choose the WebAssembly file again.</p>
+      <h3>Use Terminal</h3>
+      <pre>{'switchblade calc "6 * 7"\nswitchblade ext list\nswitchblade ext path'}</pre>
+      <a className="ds-button" target="_blank" rel="noopener noreferrer" href="https://github.com/nearbycoder/web-os/blob/main/docs/SWITCHBLADE.md">Plugin guide</a>
+    </>},
   ]
   const q=search.trim().toLowerCase()
-  const selected=q?topics.findIndex(t=>(t.title+" "+t.tags).toLowerCase().includes(q)):pick
+  const selected=q?topics.findIndex(t=>(t.title+" "+t.tags).toLowerCase().includes(q)):topics[pick]?pick:0
   return <div className="ds-app guide"><div className="ds-split">
     <aside className="ds-side ds-scroll" aria-label="Guide topics">
       <label className="ds-row ds-wide"><Search/><input placeholder="Search topics" value={search} onChange={e=>setSearch(e.target.value)}/></label>

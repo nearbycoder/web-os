@@ -1,6 +1,7 @@
 // Dusk is static. This optional loopback file server also works behind Tailscale Serve.
 // There are no shell, storage, remote desktop or proxy endpoints.
 import { createServer } from "node:http"
+import { createHash } from "node:crypto"
 import { createReadStream } from "node:fs"
 import { stat, realpath } from "node:fs/promises"
 import { extname, resolve, sep } from "node:path"
@@ -26,6 +27,23 @@ const root = fileURLToPath(new URL("../dist", import.meta.url))
 export async function staticServer(directory = root) {
   const dir = await realpath(directory)
   const inside = p => p.startsWith(dir+sep)
+  // The kernel checks the ETag on every disk range. Rebuilding the UI may
+  // change a file's timestamp without changing a single image byte. Cache
+  // the digest per version, including concurrent page and worker requests.
+  const validators=new Map()
+  function diskTag(file,stat){
+    const identity=[stat.dev,stat.ino,stat.size,stat.mtimeMs,stat.ctimeMs].join("-")
+    const hit=validators.get(file)
+    if(hit?.identity===identity)return hit.promise
+    const promise=(async()=>{
+      const hash=createHash("sha256")
+      for await(const chunk of createReadStream(file))hash.update(chunk)
+      return '"'+hash.digest("hex")+'"'
+    })()
+    validators.set(file,{identity,promise})
+    promise.catch(()=>{if(validators.get(file)?.promise===promise)validators.delete(file)})
+    return promise
+  }
   return createServer(async (req,res) => {
     const fail = status => { res.writeHead(status, {"Content-Length":0}).end() }
     res.setHeaders(new Headers({
@@ -58,7 +76,7 @@ export async function staticServer(directory = root) {
           }
         }
       }
-      const tag='"'+info.size.toString(16)+"-"+Math.trunc(info.mtimeMs).toString(16)+'"'
+      const tag=ext===".erofs"?await diskTag(body,info):'"'+info.size.toString(16)+"-"+Math.trunc(info.mtimeMs).toString(16)+'"'
       res.setHeader("Last-Modified",info.mtime.toUTCString())
       res.setHeader("ETag",tag)
       res.setHeader("Content-Type",types[ext]||"application/octet-stream")

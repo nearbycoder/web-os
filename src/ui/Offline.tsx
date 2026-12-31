@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { installCopy, removeCopy, offlineCopy, type Progress } from "../machine/bootCache"
+import { installCopy, removeCopy, offlineCopy, updateAvailable, type Progress } from "../machine/bootCache"
 import { KW } from "@uk/kw.ts"
 
 type Copy=Awaited<ReturnType<typeof offlineCopy>>
@@ -7,6 +7,7 @@ const mib=(size:number)=>Math.ceil(size/1024**2)+" MiB"
 export function Offline() {
   const [copy,setCopy]=useState<Copy>()
   const [busy,setBusy]=useState(false)
+  const [updateReady,setUpdateReady]=useState(false)
   const [info,setInfo]=useState<Progress>()
   const [error,setError]=useState("")
   const cancel=useRef<AbortController|null>(null)
@@ -16,6 +17,13 @@ export function Offline() {
     window.addEventListener("focus",update)
     return ()=>window.removeEventListener("focus",update)
   },[])
+  useEffect(()=>{
+    setUpdateReady(false)
+    if(!copy||!navigator.onLine)return
+    const ctrl=new AbortController()
+    void updateAvailable(copy,ctrl.signal).then(available=>{if(!ctrl.signal.aborted)setUpdateReady(available)}).catch(()=>{})
+    return ()=>ctrl.abort()
+  },[copy])
   async function change(remove=false) {
     if(busy)return
     setBusy(true);setError("");setInfo(undefined)
@@ -38,6 +46,7 @@ export function Offline() {
     <p className="text-muted">{copy?
       "Saved "+new Date(copy.date).toLocaleDateString()+" · "+mib(copy.size)+". This browser will use the saved version until you update or remove it.":
       "Save the desktop, both kernels and installation images on this device (about 180 MiB). Package downloads and Tailscale still need a connection."}</p>
+    {updateReady&&!busy&&<strong role="status">A newer desktop is available. Update this copy and reload to use it.</strong>}
     {error&&<div className="text-err" role="alert">{error}</div>}
     {busy?<div className="flex w-full items-center gap-2">
       <progress className="min-w-0 flex-1" aria-label="Saving boot files" max={info?.total} value={info?.bytes}/>

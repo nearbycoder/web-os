@@ -57,3 +57,15 @@ test("unchanged desktops compare equally after a round trip and private drafts s
   assert.ok(!hasDrafts(payload))
   assert.doesNotMatch(JSON.stringify(payload),/private|\.config/)
 })
+
+test("a plugin edit stays local, cannot launch on recovery, and blocks automatic replacement",()=>{
+  const launcher={page:"edit",query:"private search",source:"private manifest",editing:"a".repeat(64),module:"pick",argv:["rm"],wasm:[2,3]}
+  const local=parseWorkspace(saved([["switchblade",{launcher}]]),"debian")
+  assert.deepEqual(local.windows[0].data.launcher,{page:"edit",query:launcher.query,source:launcher.source,editing:launcher.editing,module:"pick"})
+  assert.equal(hasDrafts(local),true)
+  assert.deepEqual(syncPayload(local,true).windows[0].data,{})
+  assert.deepEqual(syncPayload(local,false).windows[0].data,{})
+  const unknown=parseWorkspace(saved([["switchblade",{launcher:{...launcher,page:"command",source:"run"}}]]),"debian")
+  assert.deepEqual(unknown.windows[0].data.launcher,{page:"search",query:launcher.query})
+  assert.equal(hasDrafts(unknown),false)
+})

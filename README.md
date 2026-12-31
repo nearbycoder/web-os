@@ -11,6 +11,7 @@ Open [os.nearbycoder.com](https://os.nearbycoder.com) in a current browser. Choo
 Right-click an icon or hold it on a touchscreen for shortcut actions. With the keyboard, focus an icon and press Shift+F10. Use F2 to rename it.
 
 - **Settings → Session** controls desktop recovery. After refresh, Dusk reopens windows, folders, browser history, editor drafts and shell tabs. Shells start fresh. Use **Suspend Linux** before leaving to resume running processes on this device. Clearing site data removes local recovery and disks.
+- **Switchblade** opens from the desktop, the search icon or Alt+Space. Find apps and home files, type an expression, or choose **Plugins → Add plugin**. Give an enabled command a desktop **Icon menu** to use it with a right-click or long press. See the [plugin guide](docs/SWITCHBLADE.md).
 - **Files** and **Text Editor** work with the main Linux disk. Upload or download files explicitly. Under **Settings → Storage** you can export a backup or save boot files for offline use.
 - **App Center** installs Linux packages and launches command-line and Wayland programs. Try `npm ping` or `npx --yes cowsay Hello` in Terminal. The first Node command downloads the runtime. Public npm reads use the device’s connection. Private registries, publishing and arbitrary guest sockets require a separate network configuration.
 - **Browser** has web search, bookmarks, npm and Wikipedia results, and previews for guest web servers such as `localhost:3000`. External sites may require a device tab. **Linux Firefox** installs Firefox ESR inside Debian. For its external web traffic, use Dusk Connect, a Tailscale exit node or a trusted Wisp server.
@@ -48,7 +49,7 @@ For private hosting on a Linux machine already signed in to Tailscale, run `tool
 
 ## Tests
 
-Run `npm run e2e` against the local build with Playwright Chromium installed. Use `FF=1` or `WK=1` to test Firefox or WebKit. `node tests/portable.mjs` exercises offline startup. In the connect directory, run `go test -race ./...` and `go vet ./...`.
+Run `npm run e2e` against the local build with Playwright Chromium installed. Use `FF=1` or `WK=1` to test Firefox or WebKit. `node tests/portable.mjs` exercises offline startup, including the launcher. Run `node tests/switchblade.mjs debian` or `MOBILE=1 node tests/switchblade.mjs alpine` for plugin and recovery checks. Run `node tests/youtube.mjs` for browser navigation or set `YT_LIVE=1 YT_PLAY=1` to check an actual video using Chromium. In the connect directory, run `go test -race ./...` and `go vet ./...`.
 
 For a two-device integration test, start the local build with `npm start`, then run `UNKERNEL_HEADSCALE=/path/to/headscale node tests/tailnet.mjs debian`. Repeat with `alpine`. This uses Go, Headscale 0.29.9 and a temporary userspace tailscaled on loopback. Set `UNKERNEL_TAILSCALE_DIR` if the Tailscale programs are outside /usr/bin. It exercises desktop handoff, conflicts and real package installs. Set `SKIPNET=1` to skip public downloads.
 

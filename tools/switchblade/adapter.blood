@@ -1,0 +1,36 @@
+/// Narrow public bridge to Switchblade's internal implementations. This file
+/// is staged in the upstream switchblade package at build time.
+namespace switchblade
+
+pub fn dusk_score(raw: str, query: str, file: bool) -> i64 {
+    let term = std.text.lower(query)
+    let low = std.text.lower(raw)
+    let starts = compute_word_starts(raw)
+    let hit = match_sw_full(raw, low, starts, term, file)
+    if hit.lexical_cb > 0 { return hit.lexical_cb }
+    if term.len() < 3 { return 0 }
+    let typo = match_typo_swap(low, term)
+    if typo.lexical_cb > 0 { return typo.lexical_cb }
+    match_typo_osa1(low, term).lexical_cb
+}
+
+pub fn dusk_calculate(query: str) -> str {
+    if eval_calc(query) is .Some(answer) { return answer.formatted }
+    ""
+}
+
+pub fn dusk_parse(source: str) -> ExtParseResult {
+    parse_ext_manifest(source, true)
+}
+
+pub fn dusk_diagnostic(d: ExtDiagnostic) -> str {
+    ext_format_diagnostic(d)
+}
+
+pub fn dusk_url(template: str, arg: str, name: str) -> str {
+    ext_expand_url(template, ExtSubstContext { arg: arg.clone(), arg_name: name.clone() })
+}
+
+pub fn dusk_args(argv: Vec<str>, arg: str, name: str, optional: bool) -> Vec<str> {
+    ext_expand_argv(argv, ExtSubstContext { arg: arg.clone(), arg_name: name.clone() }, optional)
+}

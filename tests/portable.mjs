@@ -3,19 +3,27 @@
 import {chromium,firefox} from "playwright"
 import {createServer} from "node:http"
 import {createReadStream} from "node:fs"
-import {stat} from "node:fs/promises"
+import {readFile,stat} from "node:fs/promises"
 import {extname,resolve,sep} from "node:path"
 import assert from "node:assert/strict"
 
 const types={".mjs":"text/javascript",".js":"text/javascript",".html":"text/html",".json":"application/json",".css":"text/css",".wasm":"application/wasm",".svg":"image/svg+xml",".png":"image/png",".woff2":"font/woff2"}
 const dir=resolve("dist")
 let broken=false
+let versionChanged=false
+const diskDownloads=[]
 const server=createServer(async(req,res)=>{
   try{
     const url=new URL(req.url,"http://localhost")
     const path=resolve(dir,"."+(url.pathname==="/"?"/index.html":url.pathname))
     if(!path.startsWith(dir+sep))throw Error()
     if(broken&&url.searchParams.has("dusk-download")&&url.pathname.startsWith("/assets/"))return res.writeHead(200).end("corrupt file")
+    if(url.searchParams.has("dusk-download")&&url.pathname.startsWith("/os/"))diskDownloads.push(url.pathname)
+    if(versionChanged&&url.pathname==="/boot-files.json"){
+      const manifest=JSON.parse(await readFile(path,"utf8"))
+      manifest.version="f".repeat(64)
+      return res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify(manifest))
+    }
     const info=await stat(path)
     if(!info.isFile())throw Error()
     res.writeHead(200,{"Content-Type":types[extname(path)]||"application/octet-stream","Content-Length":info.size})
@@ -56,13 +64,37 @@ try{
  assert.match(await p.locator("#dusk-offline").innerText(),/Verification failed/)
  broken=false
  console.log("Corrupt update rejected")
+ // Simulate a damaged device cache and a new release. Reuse verified
+ // disk images while fetching a clean replacement for the damaged one.
+ const damaged="/os/linux/alpine.erofs"
+ assert.ok(diskDownloads.includes(damaged))
+ diskDownloads.length=0
+ await p.evaluate(async(url)=>{
+   const {name}=await (await caches.match("/boot-files.json",{cacheName:"dusk-boot-state-v1"})).json()
+   await (await caches.open(name)).put(url,new Response("truncated"))
+ },damaged)
+ versionChanged=true
+ await p.evaluate(()=>window.dispatchEvent(new Event("focus")))
+ await p.getByText(/A newer desktop is available/).waitFor()
+ await p.locator("#save-offline").click()
+ await p.locator("#dusk-offline progress").waitFor()
+ await p.locator("#dusk-offline progress").waitFor({state:"detached",timeout:70000})
+ assert.equal(await p.locator("#dusk-offline [role=alert]").count(),0)
+ assert.deepEqual(diskDownloads,[damaged])
+ console.log("New release reused verified images and repaired a damaged one")
  await p.evaluate(()=>KW.sync?.())
  await p.goto("about:blank")
  await c.setOffline(true)
  await p.goto(base)
  await running()
  assert.equal((await shell("cat ~/saved")).stdout.trim(),"271828")
- await p.locator("#dusk-shortcuts button").nth(2).click()
+ await p.locator("#dusk-offline").waitFor()
+ assert.equal((await shell('switchblade calc "6 * 7"')).stdout.trim(),"42")
+ await p.locator('[data-shortcut="switchblade"]').click()
+ await p.locator('[data-item="coin-flip/flip"]').click()
+ assert.match(await p.locator(".sb-copy pre").innerText(),/^(Heads|Tails)$/)
+ console.log("Reopened Storage and ran Switchblade with a bundled plugin offline")
+ await p.locator('[data-shortcut="blood"]').click()
  await p.locator(".blood").getByText("Running",{exact:true}).waitFor({timeout:45000})
  await p.waitForTimeout(900)
  await p.keyboard.type("uname -m")

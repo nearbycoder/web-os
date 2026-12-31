@@ -8,6 +8,7 @@ for(const font of ["geist","geist-mono"]) await copyFile("node_modules/@fontsour
 await copyFile("LICENSE","dist/notices/dusk-MIT.txt")
 const sources = ["dusk-MIT.txt","unkernel-MIT.txt","unkernel.md","bloodykernel-MIT.txt","bloodykernel.md","bundled.md"]
 const licenses = await Promise.all(sources.map(name=>readFile("dist/notices/"+name,"utf8")))
+licenses.push(await readFile("dist/assets/switchblade/0.1.29-1/LICENSE.txt","utf8"))
 await writeFile("dist/licenses.md", ["# Dusk OS",await readFile("docs/NOTICES.md","utf8"), ...licenses].join("\n\n"))
 const files = await readdir("dist",{recursive:true})
 if(process.env.VERCEL!=="1")await Promise.all(files.filter(p=>/\.(wasm|m?js|html|css|svg)$/.test(p)).map(async p=>{

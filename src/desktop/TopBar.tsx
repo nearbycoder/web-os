@@ -87,7 +87,8 @@ export function TopBar() {
         installed?{label:"Offline storage",icon:<HardDrive/>,run:()=>openSection("storage")}:{label:"Install on this device…",icon:<Download/>,run:()=>void installDesktop()},
         {label:"System information",icon:<Cpu/>,run:showSystem},
         null,
-        {label:"Applications",icon:<Search/>,run:toggleLauncher},
+        {label:"Switchblade",icon:<Search/>,keys:"Alt Space",run:()=>openApp("switchblade")},
+        {label:"Applications",icon:<Command/>,run:toggleLauncher},
         {label:"Settings",icon:<Settings2/>,run:openSettings},
         {label:"Remote Access",icon:<Network/>,run:()=>openApp("access")},
         null,
@@ -143,7 +144,7 @@ export function TopBar() {
       {compact&&win&&<button className="tb-btn" id="dusk-home" aria-label="Show desktop" title="Show desktop" onClick={()=>windows.forEach(w=>wm.minimize(w.id))}><House size={17}/></button>}
       {!installed&&!compact&&<button className="tb-btn" id="dusk-install" title="Install on this device" aria-label="Install Dusk OS" onClick={()=>void installDesktop()}><Download size={14}/> Install</button>}
       <button className="tb-btn" id="dusk-full" title={full.label} aria-label={full.label} aria-pressed={full.active} onClick={()=>void full.toggle()}>{full.active?<Minimize size={17}/>:<Fullscreen size={17}/>}</button>
-      <button className="tb-btn" id="dusk-find" title="Search applications" aria-label="Search applications" onClick={toggleLauncher}><Search size={16}/></button>
+      <button className="tb-btn" id="dusk-find" title="Switchblade · Alt Space" aria-label="Open Switchblade" onClick={()=>openApp("switchblade")}><Search size={16}/></button>
       <button id="tb-tailnet" className="tb-btn" title="Remote Access and Tailscale" aria-label="Remote Access and Tailscale" onClick={()=>openApp("access")}><Tailnet online={tailscale.state==="running"}/></button>
       <button {...control("net","Network")}>{online&&KW.config.net?<Wifi size={17}/>:<WifiOff size={17}/>}</button>
       <button {...control("media","Sound, microphone and camera")}>{!media.muted&&media.sound?<Volume2 size={17}/>:<VolumeX size={17}/>}</button>

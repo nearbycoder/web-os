@@ -29,6 +29,12 @@ const folder = <>
 </>
 const icon:Record<string,ReactNode> = {
   files:folder,
+  switchblade:<>
+    {tile("#474274","#6959d7","#dcbaff","#211e3c")}
+    <path d="M9 8h13v2h-2v2h-2v2h5v2h-2v2h-2v2h-2v2h-2v2h-4v-2h2v-2h2v-2H9v-2h2v-2h2v-2H9z" fill="#88e2fe"/>
+    <path d="M9 8h13v2h-2v2h-2v2h-3v2H9v-1h2v-2h2v-2H9z" fill="#fbf3ff"/>
+    <path d="M9 18h6v2h-2v2H9z" fill="#b5a1ff"/>
+  </>,
   web:<>
     <path d="M11 1h10v1h3v2h3v2h2v3h1v3h1v8h-1v3h-2v3h-2v2h-3v2h-3v1h-8v-1H9v-1H6v-2H4v-3H2v-3H1V11h1V8h2V6h2V4h3V2h2z" fill={rim}/>
     <path d="M11 3h10v1h3v2h2v2h2v4h1v8h-1v3h-2v2h-2v2h-3v1h-2v1h-7v-1H9v-2H7v-1H6v-2H4v-3H3v-9h1V9h2V7h2V5h3z" fill="#396ce0"/>

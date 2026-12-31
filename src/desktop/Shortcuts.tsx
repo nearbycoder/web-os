@@ -48,10 +48,10 @@ export function Shortcuts() {
     ["files","Files",()=>openApp("files")],["web","Browser",()=>openApp("web")],["packages","App Center",()=>openApp("packages")],
     ["terminal","Terminal",()=>selectTerminal(0)],["editor","Text Editor",()=>openApp("editor")],["blood","Bloody Kernel",()=>openApp("blood")],
     ["access","Remote Access",()=>openApp("access")],["system","System",showSystem],["settings","Settings",openSettings],
-    ["guide","Dusk Guide",()=>openApp("guide")],["welcome","Welcome.txt",openWelcome],installed?["install","Storage",()=>openSection("storage")]:["install","Install Dusk",()=>void installDesktop()],
+    ["switchblade","Switchblade",()=>openApp("switchblade")],["welcome","Welcome.txt",openWelcome],installed?["install","Storage",()=>openSection("storage")]:["install","Install Dusk",()=>void installDesktop()],
   ]:[
     ["files","Home",()=>openApp("files")],["packages","App Center",()=>openApp("packages")],
-    ["blood","Bloody Kernel",()=>openApp("blood")],["web","Browser",()=>openApp("web")],["welcome","Welcome.txt",openWelcome],
+    ["blood","Bloody Kernel",()=>openApp("blood")],["web","Browser",()=>openApp("web")],["switchblade","Switchblade",()=>openApp("switchblade")],["welcome","Welcome.txt",openWelcome],
   ]
   return <nav id="dusk-shortcuts" aria-label="Desktop shortcuts" inert={compact&&!!focused}>
     {compact&&<HomeClock/>}
