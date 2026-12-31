@@ -22,3 +22,6 @@
   .access-app>.ds-scroll {padding:0 15px 20px}
   .access-app section {padding:14px 0}
 }
+
+.access-app select.ds-input {max-width:100%;width:100%}
+.access-app select option {background-color:var(--ds-base)}

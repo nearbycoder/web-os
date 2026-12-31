@@ -129,6 +129,8 @@ export interface NetSpec extends SpecCommon {
 
 /** A Tailscale node for the guest (NetSpec.tailscale; tailscale/client.ts TailscaleClientOptions). */
 export interface TailscaleSpec {
+	/** Attach the tunnel now, but wait for the user to call start() before joining. */
+	deferredStart?: boolean;
 	/** Coordination server, default https://controlplane.tailscale.com (headscale: its server_url). */
 	controlURL?: string;
 	/** Pre-auth key; without one, login is interactive (an "authurl" event). */

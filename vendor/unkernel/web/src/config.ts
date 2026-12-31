@@ -477,7 +477,7 @@ export interface TailscaleSettings {
 /** Tailscale's coordination server, the SDK's default (the login server field's placeholder). */
 export const TAILSCALE_DEFAULT_SERVER = "https://controlplane.tailscale.com";
 /** The SDK's default host name for the node. */
-export const TAILSCALE_DEFAULT_HOST = "unkernel";
+export const TAILSCALE_DEFAULT_HOST = "dusk-os";
 
 /** The login server a ?tsserver= value names, as the page compares and keys them: its origin ("" is Tailscale's). */
 export function tailscaleServerOrigin(server: string): string {

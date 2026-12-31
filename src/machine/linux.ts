@@ -20,7 +20,7 @@ export function installHome(vm:KernelHandle) {
       if(setup.exitCode!==0)throw Error(setup.stderr.trim())
     }
     let changes=configure()
-    if(KW.config.tailscale) {
+    if(vm.tailscale) {
       const unsubscribe=ui$().subscribe(()=>{
         if(isStopped(ui$().get())){unsubscribe();return}
         if(mode===direct())return

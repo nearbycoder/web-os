@@ -4,7 +4,7 @@ import { useStore, isHeld } from "@uk/store.ts"
 import { KW } from "@uk/kw.ts"
 import { wm } from "@uk/wm.ts"
 import { openTailscaleSettings } from "@uk/components/TailscalePanel.tsx"
-import { openLogin, tailscaleLine, tailscaleWord } from "@uk/tailscale.ts"
+import { exitCandidate, exitShort, exitValue, forgetDevice, openLogin, setExitNode, signInTailscale, tailscaleLine, tailscaleWord } from "@uk/tailscale.ts"
 import { distro, runPackages } from "../machine/software"
 import { shell } from "../machine/linux"
 import { publicKey, readService, sshStart, sshStatus, sshStop, tailnetAddress } from "../machine/remote"
@@ -41,6 +41,8 @@ function Access({guard}:{guard:Guard}) {
   const [log,setLog]=useState("")
   const ip=v.state==="running"?v.addresses.find(tailnetAddress):undefined
   const available=running&&!!KW.config.distro&&!KW.config.root
+  const exit=v.exitNode?.selected||""
+  const choice=exitCandidate(v,exit)
   const busy=!!work
   guard.busy=busy
   useUnload(busy)
@@ -83,23 +85,26 @@ function Access({guard}:{guard:Guard}) {
   return <div className="ds-app access-app">
     <div className="ds-scroll">
       <section>
-        <header><Monitor/>Desktop address</header>
-        <p>Open this link on another device to start a separate computer using its own processor, memory and files.</p>
-        <CopyLine text={location.origin+"/"} label="desktop address"/>
-        {["localhost","127.0.0.1","[::1]"].includes(location.hostname)&&
-          <small>This address only works on the current device. Use Tailscale Serve to give the site a private HTTPS address.</small>}
-      </section>
-      <section>
-        <header><Network/>Guest Tailscale<span className="ds-space"/><span className="access-state" data-live={!!ip}>{tailscaleWord(v)}</span></header>
-        {ip?<><p>Connect to this running Linux machine from a device on your tailnet. Keep the tab awake while connected.</p>
-          <div className="ds-row access-address"><b>{v.name}</b><code>{ip}</code><span className="ds-space"/>{v.online} of {v.peers} peers online</div>
-        </>:<>
-          {v.state==="off"?<p>To reach this running machine, turn on Tailscale in Network settings. Choose <strong>Reboot and join</strong>, then follow the login link. Save your work before rebooting.</p>:<p>{tailscaleLine(v)}</p>}
-        </>}
+        <header><Network/>Tailscale<span className="ds-space"/><span className="access-state" data-live={!!ip}>{tailscaleWord(v)}</span></header>
+        {ip?<div className="ds-row access-address"><b>{v.name}</b><code>{ip}</code><span className="ds-space"/>{v.online} of {v.peers} peers online</div>:
+          v.state==="off"?<p>Connect Linux to your own tailnet. Each device signs in separately. Your tailnet’s access rules apply to this guest.</p>:<p>{tailscaleLine(v)}</p>}
         <div className="ds-row">
-          {v.authURL&&<button className="ds-button primary" onClick={()=>openLogin(v.authURL!)}>Log in to Tailscale <ArrowUpRight/></button>}
-          <button className={"ds-button "+(v.state==="off"?"primary":"")} onClick={openTailscaleSettings}><Settings2/> Network settings</button>
+          {v.state==="off"&&KW.config.net&&<button id="dusk-ts-sign-in" className="ds-button primary" disabled={!running} onClick={signInTailscale}><Network/>{v.saved?"Reconnect to Tailscale":"Sign in with Tailscale"}</button>}
+          {v.authURL&&<button id="dusk-ts-login" className="ds-button primary" onClick={()=>openLogin(v.authURL!)}>Continue to Tailscale <ArrowUpRight/></button>}
+          <button className="ds-button" onClick={openTailscaleSettings}><Settings2/> Network settings</button>
+          {(v.saved||v.authURL)&&<button className="ds-button plain" onClick={()=>void forgetDevice()}>{ip?"Log out":"Forget device"}</button>}
         </div>
+        {!KW.config.net&&<small>Enable networking in Settings before signing in.</small>}
+        {ip&&<>
+          <label htmlFor="dusk-ts-exit">Linux internet route</label>
+          <select className="ds-input" id="dusk-ts-exit" value={choice?exitValue(choice):exit} onChange={e=>setExitNode(e.target.value)}>
+            <option value="">{KW.config.wisp?.length?"Configured proxy":"Browser package mirrors"}</option>
+            {exit&&!choice&&<option value={exit}>{exit} · unavailable</option>}
+            {v.exitNodes.map(n=><option key={n.id} value={exitValue(n)} disabled={n.online===false}>{exitShort(n)} · Tailscale exit node{n.online===false?" (offline)":""}</option>)}
+          </select>
+          <small>{v.exitNode?v.exitNode.usable?"Linux sends internet traffic, DNS, apt, apk and npm through this exit node.":"Internet traffic is blocked until this exit node is available. Choose another route to reconnect.":
+            v.exitNodes.length?"Select a trusted exit node to route Linux apps and packages through your tailnet.":"No exit nodes advertised. Private services use your tailnet. Package downloads still use the selected route."}</small>
+        </>}
       </section>
       <section>
         <header><Terminal/>SSH &amp; file transfer<span className="ds-space"/><span className="access-state" data-live={!!service&&available&&service.ip===ip}>{service?"Started":"Off"}</span></header>
@@ -122,6 +127,13 @@ function Access({guard}:{guard:Guard}) {
         {busy&&<div className="ds-row"><LoaderCircle className="ds-spin"/>{work}…</div>}
         <Alert error={error}/>
         {log&&(busy||error)&&<pre className="ds-scroll">{log}</pre>}
+      </section>
+      <section>
+        <header><Monitor/>Desktop address</header>
+        <p>Open Dusk on another device. Each device supplies its own processor, memory and Linux disk.</p>
+        <CopyLine text={location.origin+"/"} label="desktop address"/>
+        {["localhost","127.0.0.1","[::1]"].includes(location.hostname)&&
+          <small>This address only works on the current device. Use Tailscale Serve to give the site a private HTTPS address.</small>}
       </section>
       <section><header>Guest web services</header>
         <p>Bind a Linux service to <code>{ip||"the guest’s 100.x address"}</code> and use its address and port on a permitted peer. Limit who can reach it with your tailnet policy.</p>

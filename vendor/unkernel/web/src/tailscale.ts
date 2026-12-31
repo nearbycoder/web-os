@@ -5,7 +5,7 @@
 // on the page's thread in both modes (in worker mode the SDK bridges its
 // packets to the worker's NetStack), beside the Wisp network. Its code is a
 // chunk of its own: this module imports only its types and the SDK's
-// loadTailscale(), which boot.ts runs only when the option is on, before the
+// loadTailscale(), which boot.ts runs for the network before the
 // boot, so a chunk that does not load leaves the boot without Tailscale
 // instead of failing it.
 //
@@ -30,7 +30,7 @@
 // choice is kept in TAILSCALE_KEY per login server (a name belongs to one
 // tailnet), given to that server's node at boot, and changed at once on a
 // running node (setExitNode(), which saves it); for another server, or with
-// no node this load, Settings' choice is saved by Reboot. Log out keeps it.
+// no node this load, Settings' choice is saved by Reboot. Log out clears it.
 // While it is chosen but not usable (offline, not found, not connected...)
 // the guest's internet traffic is refused rather than sent through Wisp:
 // the top bar's item needs attention then (tailscaleKind()) and a toast says
@@ -48,7 +48,7 @@
 // itself). The status events (no polling) drive the store's `tailscale`
 // (store.ts TailscaleView).
 import { KW } from "./kw.ts";
-import { tailscaleServerOrigin, type Config } from "./config.ts";
+import { loadSettings, saveSettings, tailscaleBlocker, tailscaleServerOrigin, TAILSCALE_DEFAULT_HOST, type Config } from "./config.ts";
 import { loadTailscale, type KernelHandle, type TailscaleClient, type TailscaleControlState, type TailscaleEvent, type TailscaleExitNodeStatus, type TailscaleSpec, type TailscaleStatus } from "./sdk.ts";
 import { ui$, type Options, type TailscaleView } from "./store.ts";
 import { openSection } from "./sysapps.ts";
@@ -178,6 +178,55 @@ export function initialView(cfg: Config): TailscaleView {
 const set = (p: Partial<TailscaleView>) => ui$().set((s) => ({ tailscale: { ...s.tailscale, ...p } }));
 
 let client: TailscaleClient | undefined;
+let prepared: TailscaleClient | undefined;
+// The blank tab belongs to the sign-in click. Never direct it to an arbitrary
+// URL sent by a custom control server, and don't hand out an opener.
+let loginTab: Window | null = null;
+function closeLoginTab() {
+	try { loginTab?.close(); } catch {}
+	loginTab = null;
+}
+function signInSpec(cfg: Config) {
+	return {
+		hostname: cfg.tsHost || TAILSCALE_DEFAULT_HOST,
+		...(cfg.tsServer ? { controlURL:cfg.tsServer } : {}),
+		...(cfg.tsServerKey ? { controlPublicKey:cfg.tsServerKey } : {}),
+	};
+}
+
+export function signInTailscale(): void {
+	const cfg = cfgRef;
+	if (!cfg || !prepared || prepared.status().state !== "idle" || forgotten) {
+		KW.ui?.setOption("tailscale", "on");
+		openSection("network");
+		KW.ui?.toast("Enable networking and choose Reboot and join to connect.");
+		return;
+	}
+	client = prepared;
+	prepared = undefined;
+	cfg.tailscale = signInSpec(cfg);
+	cfg.tailscaleParam = true;
+	cfg.settings.tailscale = "1";
+	if (!saveSettings({ ...loadSettings(), tailscale:"1" })) KW.ui?.toast("Storage is unavailable. Sign in again after refresh.");
+	KW.ui?.setOption("tailscale", "on");
+	set({ state:"loading", error:undefined });
+	if (!cfg.tsServer && !client.state.authorized) {
+		try {
+			loginTab = window.open("about:blank", "_blank");
+			if (loginTab) {
+				loginTab.opener = null;
+				loginTab.document.title = "Sign in to Tailscale";
+				loginTab.document.body.textContent = "Connecting to Tailscale… You can also continue from Remote Access in Dusk OS.";
+				loginTab.document.body.style.cssText = "padding:8%;color:#fcf5ff;background:#1c182e;font:16px system-ui";
+				window.setTimeout(closeLoginTab, 30000);
+			}
+		} catch { closeLoginTab(); }
+	}
+	const exit = savedExitNode(cfg.tsServer);
+	if (exit) client.setExitNode(exit);
+	client.start();
+	showStatus(client.status());
+}
 /** Log out ran: the node's later "state" events are not saved again. */
 let forgotten = false;
 let shownAuthURL = "";
@@ -189,30 +238,33 @@ let blockedTimer: ReturnType<typeof setTimeout> | undefined;
 /**
  * The `net.tailscale` spec of this load (with this server's saved node and
  * auth key), once the client's module has loaded; null where the option is
- * off or blocked, or the module did not load (the view and `log` say why:
+ * blocked, or the module did not load (the view and `log` say why:
  * the boot goes on with the Wisp network only).
  */
 export async function tailscaleSpec(cfg: Config, log: (m: string) => void): Promise<TailscaleSpec | null> {
 	const ts = cfg.tailscale;
-	if (!ts) return null;
+	if (!ts && (!cfg.net || cfg.tailscaleAsk || cfg.tailscaleParam || tailscaleBlocker(cfg.tsServer, cfg.tsServerKey))) return null;
 	try {
 		await loadTailscale();
 	} catch (e) {
 		const why = `its module did not load (${(e as Error)?.message ?? e})`;
 		log(`[host] tailscale: left out: ${why}`);
-		set({ state: "failed", error: why });
+		if (ts) set({ state: "failed", error: why });
 		return null;
 	}
 	const saved = readSaved();
 	if (saved.invalid.includes(origin)) log("[host] tailscale: the saved node's keys are not valid: this boot makes a new node");
 	const state = saved.nodes[origin];
+	// Dormant until a sign-in click. The idle tunnel opens no connections and
+	// never selects a route, saves a new identity or spends a pre-auth key.
+	if (!ts) return { ...signInSpec(cfg), deferredStart:true, ...(state ? { state } : {}) };
 	const authKey = saved.authKey?.server === origin ? saved.authKey.key : undefined;
 	// Logged in already: the auth key is not needed (and is not kept).
 	const loggedIn = !!state?.authorized;
 	if (loggedIn && authKey) updateSaved((s) => { delete s.authKey; });
 	const exitNode = saved.exitNodes[origin];
 	if (exitNode) log(`[host] tailscale: exit node ${exitNode}: the guest's internet traffic goes through it, or nowhere while it cannot`);
-	return { ...ts, ...(state ? { state } : {}), ...(!loggedIn && authKey ? { authKey } : {}), ...(exitNode ? { exitNode } : {}) };
+	return { hostname: TAILSCALE_DEFAULT_HOST, ...ts, ...(state ? { state } : {}), ...(!loggedIn && authKey ? { authKey } : {}), ...(exitNode ? { exitNode } : {}) };
 }
 
 /** A login URL the page may link to and open: http or https only (`new URL`), else null. */
@@ -228,6 +280,7 @@ const BAD_LOGIN = "the login server sent a login link that is not an http(s) URL
 
 /** createKernel's onTailscale: saves the node's state, offers the login, shows the status. */
 export function onTailscaleEvent(e: TailscaleEvent): void {
+	if (!cfgRef?.tailscale || forgotten) return;
 	if (e.type === "state") {
 		if (forgotten) return;
 		updateSaved((s) => {
@@ -246,6 +299,14 @@ export function onTailscaleEvent(e: TailscaleEvent): void {
 		if (url === shownAuthURL) return;
 		shownAuthURL = url;
 		wasLogin = true;
+		if (loginTab && !loginTab.closed && new URL(url).origin === "https://login.tailscale.com") {
+			try {
+				loginTab.location.replace(url);
+				loginTab = null;
+				return;
+			} catch { /* Also offer a button if the browser blocked navigation. */ }
+		}
+		closeLoginTab();
 		// A toast with a button: the click is the user gesture a new tab needs.
 		KW.ui?.toast("Tailscale: log in to add this device to your tailnet", { action: "Log in", run: () => openLogin(url), ms: 30000 });
 	} else showStatus(e.status);
@@ -278,6 +339,7 @@ function showStatus(st: TailscaleStatus): void {
 	});
 	if (st.state === "running" && wasLogin) {
 		wasLogin = false;
+		closeLoginTab();
 		KW.ui?.toast(`Tailscale: logged in${st.name ? ` as ${st.name}` : ""}`);
 	}
 	// Connected, but the exit node cannot be used: the guest's internet is blocked; said once (after 2 s, so a passing state is not).
@@ -387,7 +449,8 @@ export function attachTailscale(vm: KernelHandle, cfg: Config): void {
 		KW.ui?.toast(`This link asks to turn on Tailscale with ${serverName(cfg.tailscaleAsk.server)}: off this boot`, { action: "Enable and reboot", run: () => void acceptTailscaleLink(), ms: 30000 });
 		return;
 	}
-	if (!cfg.tailscale || ui$().get().tailscale.state === "failed") return;
+	if (!cfg.tailscale) { prepared = vm.tailscale; return; }
+	if (ui$().get().tailscale.state === "failed") return;
 	client = vm.tailscale;
 	if (!client) {
 		set({ state: "failed", error: "the SDK started no Tailscale node" });
@@ -547,6 +610,7 @@ export async function forgetDevice(): Promise<void> {
 		ok: loggedIn ? "Log out" : "Forget", danger: true,
 	})) return;
 	forgotten = true;
+	closeLoginTab();
 	let why = "";
 	if (live) {
 		try {
@@ -559,8 +623,17 @@ export async function forgetDevice(): Promise<void> {
 	}
 	updateSaved((s) => {
 		delete s.nodes[origin];
+		delete s.exitNodes[origin];
 		if (s.authKey?.server === origin) delete s.authKey;
 	});
+	const saved = loadSettings();
+	if (tailscaleServerOrigin(saved.tsserver || "") === origin) {
+		delete saved.tailscale;
+		saveSettings(saved);
+	}
+	if (cfgRef) { cfgRef.tailscale = null; cfgRef.tailscaleParam = false; delete cfgRef.settings.tailscale; }
+	ui.setOption("tailscale","off");
+	ui.setOption("tsexit","");
 	set({ saved: false, authURL: undefined, ...(live ? { state: "logged-out", name: "", addresses: [], relay: "", peers: 0, online: 0, devices: [], exitNodes: [], exitNode: null } : {}) });
 	ui.toast(why ? `Forgotten in this browser, but the login server was not told (${why}): remove the device in its admin console`
 		: loggedIn ? "Logged out of Tailscale: this device's keys are forgotten" : "This device's Tailscale keys are forgotten");

@@ -282,7 +282,7 @@ export function tailscaleFromSpec(spec: TailscaleSpec, o: { onEvent?: (e: Tailsc
 		onAuthURL: (url) => emit({ type: "authurl", url }),
 		onStatus: (status) => emit({ type: "status", status }),
 	});
-	client.start();
+	if (!spec.deferredStart) client.start();
 	return client;
 }
 
