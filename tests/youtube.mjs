@@ -35,6 +35,13 @@ try{
   const canEmbed=await page.evaluate(()=>"credentialless" in HTMLIFrameElement.prototype)
   const input=web.getByLabel(canEmbed?"Watch inside Dusk":"Find a video")
   await input.fill("linux desktop & files")
+  if(mobile){
+   await page.setViewportSize({width:320,height:568})
+   await page.waitForFunction(()=>{const box=document.querySelector(".web-youtube");return box?.clientWidth<=320&&box.clientHeight>0&&box.scrollHeight<=box.clientHeight+1})
+   assert.ok(await web.locator(".web-youtube").evaluate(box=>box.scrollWidth<=box.clientWidth+1))
+   if(process.env.SHOT)await page.screenshot({path:process.env.SHOT+"-small.png",animations:"disabled"})
+   await page.setViewportSize({width:390,height:844})
+  }
   const opened=page.context().waitForEvent("page",{timeout:7500})
   await web.getByRole("button",{name:"Search YouTube"}).click()
   const results=await opened

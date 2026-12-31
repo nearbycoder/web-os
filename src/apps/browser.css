@@ -87,3 +87,15 @@
 }
 .web-preference {display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;margin:15px auto 0;color:var(--ds-soft);cursor:pointer}
 .web-preference input {accent-color:var(--ds-tint)}
+
+/* Keep the video field and its action together on short phone screens. */
+@media (max-height:650px) {
+  .web-youtube {padding:10px 12px}
+  .web-youtube .web-video-logo {width:46px;height:30px;border-radius:9px}
+  .web-youtube .web-video-logo svg.lucide {width:17px;height:17px}
+  .web-youtube h2 {font-size:21px;margin:6px 0}
+  .web-youtube p {font-size:12.5px;line-height:1.45}
+  .web-youtube section>.ds-row {margin-top:12px;gap:6px}
+  .web-youtube .ds-button {font-size:12px;padding-inline:8px}
+  .web-youtube form {margin-top:14px;padding-top:12px}
+}
