@@ -1,7 +1,11 @@
 #!/bin/bash
 # Create bootable x86 volumes from a stock Alpine minirootfs. No mount / root.
 set -euo pipefail
-for tool in fakeroot mkfs.ext4 e2fsck node; do
+# Vercel and some distribution build jobs already run under fakeroot.
+# A nested fakeroot exits before the image can be built.
+as_owner=()
+if [[ -z ${FAKEROOTKEY:-} && $(id -u) != 0 ]]; then as_owner=(fakeroot); fi
+for tool in "${as_owner[@]}" mkfs.ext4 e2fsck node; do
   command -v "$tool" >/dev/null || { echo "Install $tool to prepare the x86 disk" >&2; exit 1; }
 done
 base=$(realpath "$1")
@@ -10,7 +14,7 @@ shift 2
 tmp=$(mktemp -d .work/blood-disk.XXXXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/root"
-fakeroot bash -euo pipefail -c '
+"${as_owner[@]}" bash -euo pipefail -c '
   tar xf "$1" -C "$2/root"
   cd "$2"
   mkdir -p root/{sys,proc,dev,run,tmp,root}
