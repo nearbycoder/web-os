@@ -10,7 +10,7 @@ export async function checks(p,distro,base,activate){
  p.on('websocket',ws=>{if(ws.url().startsWith("ws://127.0.0.1:43127"))connected.push(new URL(ws.url()).searchParams.get("host"))})
  const run=async c=>{
   say("starting",c.slice(0,86))
-  const v=await p.evaluate(async c=>(await KW.ready()).exec('/bin/sh',['-c',c]),c)
+  const v=await p.evaluate(async c=>(await KW.ready()).exec('/bin/sh',['-c',c],{signal:AbortSignal.timeout(150000)}),c)
   say("result",v.exitCode,v.stdout.slice(-205),v.stderr.slice(-245))
   assert.equal(v.exitCode,0)
  }

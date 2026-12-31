@@ -419,7 +419,8 @@ export interface Subprocess extends AsyncDisposable {
 	/**
 	 * The program's stdin. Strings are UTF-8, sent in DATA frames of at most
 	 * 4096 bytes. close() sends EOF (the program reads end of file); a write
-	 * after the session ended rejects with EPIPE.
+	 * after the session ended rejects with EPIPE. An empty write sends the
+	 * protocol's no-op DATA frame, with no bytes on the program's stdin.
 	 */
 	readonly stdin: WritableStream<Uint8Array | string>;
 	/**
@@ -950,7 +951,7 @@ class PipeSession extends Session implements Subprocess {
 		// EOF once the writes before it are sent; nothing to close once the session is over.
 		const eof = () => (this.done ? Promise.resolve() : this.send(encodeTtyFrame(TTY_EOF)).catch(() => {}));
 		this.stdin = new WritableStream<Uint8Array | string>({
-			write: (chunk) => this.sendData(chunk),
+			write: (chunk) => chunk.length ? this.sendData(chunk) : this.send(encodeTtyFrame(TTY_DATA)),
 			close: eof,
 			abort: eof,
 		});

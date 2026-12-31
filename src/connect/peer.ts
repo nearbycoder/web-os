@@ -43,12 +43,46 @@ async function pipe(host:string,port:number,signal:AbortSignal){
   const vm=await KW.ready()
   signal.throwIfAborted()
   const p=await vm.spawn("/bin/sh",["-c",sockets,"dusk",host,String(port)],{pty:false,signal})
-  signal.addEventListener("abort",()=>void p.close().catch(()=>{}),{once:true})
+  const input=p.stdout.getReader(),writer=p.stdin.getWriter()
+  // A multicore guest can miss a pipe wake-up during a fast transfer. If
+  // the receiver stops making progress, wake kwtty's poll with its empty
+  // DATA frame. No heartbeat bytes enter the TCP stream. Stop after three
+  // probes on quiet connections until the next read or write.
+  let timer=0,last=0,probes=0,closed=false
+  function activity(){
+    if(closed||KW.config.cpus<2)return
+    last=performance.now()
+    probes=0
+    if(!timer)timer=window.setTimeout(check,250)
+  }
+  function check(){
+    timer=0
+    if(closed||signal.aborted)return
+    if(performance.now()-last>=200){
+      if((writer.desiredSize??0)>0)void writer.write(new Uint8Array(0)).catch(()=>{})
+      if(++probes===3)return
+    }
+    timer=window.setTimeout(check,250)
+  }
+  function close(){
+    if(closed)return
+    closed=true
+    clearTimeout(timer)
+    signal.removeEventListener("abort",close)
+    void p.close().catch(()=>{})
+  }
+  signal.addEventListener("abort",close,{once:true})
+  if(signal.aborted){close();signal.throwIfAborted()}
   void p.stderr.cancel().catch(()=>{})
   return {
-    reader:p.stdout.getReader(),
-    writer:p.stdin.getWriter(),
-    close(){void p.close().catch(()=>{})},
+    reader:{async read(){
+      const next=await input.read()
+      if(next.done)close()
+      else activity()
+      return next
+    }},
+    writer:{write(data:Uint8Array){activity();return writer.write(data)}},
+    close,
   }
 }
 type Pipe=Awaited<ReturnType<typeof pipe>>

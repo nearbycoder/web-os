@@ -23,7 +23,7 @@ elif [ ! -x "$command_dir/node" ]; then
     *npm.dusk.internal*) url=http://runtime.dusk.internal ;;
     *) url=https://nodejs.org/dist/v24.24.0 ;;
   esac
-  wget -qO "$tmp/node.tar.gz" "$url/node-v24.24.0-linux-arm64.tar.gz" || {
+  wget --timeout=30 --tries=3 -qO "$tmp/node.tar.gz" "$url/node-v24.24.0-linux-arm64.tar.gz" || {
     echo 'Node download failed. Enable package networking and check the desktop host.' >&2;exit 1;
   }
   printf '%s  %s\n' 'b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8' "$tmp/node.tar.gz" | sha256sum -c --status || {

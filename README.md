@@ -51,7 +51,7 @@ For private hosting on a Linux machine already signed in to Tailscale, run `tool
 
 Run `npm run e2e` against the local build with Playwright Chromium installed. Use `FF=1` or `WK=1` to test Firefox or WebKit. `node tests/portable.mjs` exercises offline startup, including the launcher. Run `node tests/switchblade.mjs debian` or `MOBILE=1 node tests/switchblade.mjs alpine` for plugin and recovery checks. Run `node tests/youtube.mjs` for browser navigation or set `YT_LIVE=1 YT_PLAY=1` to check an actual video using Chromium. In the connect directory, run `go test -race ./...` and `go vet ./...`.
 
-For a two-device integration test, start the local build with `npm start`, then run `UNKERNEL_HEADSCALE=/path/to/headscale node tests/tailnet.mjs debian`. Repeat with `alpine`. This uses Go, Headscale 0.29.9 and a temporary userspace tailscaled on loopback. Set `UNKERNEL_TAILSCALE_DIR` if the Tailscale programs are outside /usr/bin. It exercises desktop handoff, conflicts and real package installs. Set `SKIPNET=1` to skip public downloads.
+For a two-device integration test, start the local build with `npm start`, then run `UNKERNEL_HEADSCALE=/path/to/headscale node tests/tailnet.mjs debian`. Repeat with `alpine`. This uses Go, Headscale 0.29.9 and a temporary userspace tailscaled on loopback. Set `UNKERNEL_TAILSCALE_DIR` if the Tailscale programs are outside /usr/bin. It exercises desktop handoff, conflicts and real package installs. Set `SKIPNET=1` to skip public downloads. Add `BULK=3` to verify three 64 MiB transfers from the isolated test computer without contacting a public server.
 
 ## Limits
 

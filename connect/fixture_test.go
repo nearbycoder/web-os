@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 type servedConn struct {
@@ -51,6 +52,36 @@ func TestUserspaceTailnet(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := newService(defaultOrigin)
+	// Serve a deterministic file over the same tunnel used for downloads.
+	// Keep this entirely within the fixture, even when offline.
+	normal := s.dial
+	s.dial = func(ctx context.Context, host, port string) (net.Conn, error) {
+		if host != "speed.dusk.invalid" || port != "80" {
+			return normal(ctx, host, port)
+		}
+		client, server := net.Pipe()
+		go func() {
+			defer server.Close()
+			_ = server.SetDeadline(time.Now().Add(2 * time.Minute))
+			request, err := http.ReadRequest(bufio.NewReader(server))
+			if err != nil {
+				return
+			}
+			defer request.Body.Close()
+			block := make([]byte, 32<<10)
+			for i := range block {
+				block[i] = byte(i)
+			}
+			const count = 2048
+			fmt.Fprintf(server, "HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n", len(block)*count)
+			for i := 0; i < count; i++ {
+				if _, err := server.Write(block); err != nil {
+					return
+				}
+			}
+		}()
+		return client, nil
+	}
 	s.tailHost = net.JoinHostPort(me.ip.String(), port)
 	s.authorize = func(ctx context.Context, addr string) bool {
 		ok := me.allows(ctx, addr)

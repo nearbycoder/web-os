@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto"
 import {chromium} from "playwright"
 import {mkdtemp,rm,writeFile} from "node:fs/promises"
 import {tmpdir} from "node:os"
@@ -67,6 +68,20 @@ try{
  await p.locator("#dusk-shortcut-menu").getByRole("menuitem",{name:"Projects",exact:true}).click()
  await p.locator('#win-app-files [aria-label="hello.sh"]').waitFor()
  await connect(p)
+ if(process.env.BULK){
+  const block=Uint8Array.from({length:32768},(_,i)=>i)
+  const hash=createHash("sha256")
+  for(let i=0;i<2048;i++)hash.update(block)
+  const expected=hash.digest("hex")
+  for(let i=0;i<Number(process.env.BULK);i++){
+   const r=await p.evaluate(async distro=>{
+    const tries=distro==="debian"?" -t 1":""
+    return KW.vm.exec("sh",["-c","wget -q -T 10"+tries+" -O- http://speed.dusk.invalid/bulk | sha256sum"],{signal:AbortSignal.timeout(95000)})
+   },distro)
+   assert.equal(r.stdout.split(/\s/)[0],expected,"The 64 MiB stream was interrupted or corrupted")
+   console.log(distro,"verified 64 MiB through Tailscale",i+1)
+  }
+ }
  if(!process.env.SKIPNET)await checks(p,distro,base,async()=>{})
  if(process.env.SCREENSHOT)await p.screenshot({path:process.env.SCREENSHOT})
  const one=p
@@ -92,6 +107,14 @@ try{
  const refused=await p.evaluate(async()=>{const r=await KW.vm.exec("wget",["-T","4","-qO-","http://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/APKINDEX.tar.gz"]);return r.exitCode!==0})
  assert.ok(refused&&!bypass)
  console.log("No direct fallback when the companion is offline")
+ await p.evaluate(()=>KW.wm.focus("app-editor"))
+ await p.getByLabel("Document text").fill("kept while offline")
+ await p.waitForTimeout(300)
+ await p.reload()
+ await p.waitForFunction(()=>window.KW?.ui?.state()==="running")
+ await p.getByLabel("Document text").waitFor()
+ assert.equal(await p.getByLabel("Document text").inputValue(),"kept while offline")
+ console.log("Recovered the second device’s changed draft while the companion was offline")
 }catch(e){
  console.log("Failure",e.stack.split("\n").slice(0,9).join("\n").replace(/(tskey-|hskey-)\S+/g,"<redacted>").slice(0,500))
  if(p){console.log("info",await p.locator(".access-app").innerText({timeout:700}).then(s=>s.slice(0,650)).catch(()=>"none"));if(process.env.SCREENSHOT)await p.screenshot({path:process.env.SCREENSHOT}).catch(()=>{})}
